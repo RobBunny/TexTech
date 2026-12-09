@@ -31,6 +31,8 @@ def matches(doc, query):
 def project(doc, projection=None):
     if not projection:
         return copy.deepcopy(doc)
+    if not any(projection.values()):  # Exclusion projection such as {"_id": 0}.
+        return copy.deepcopy({key: value for key, value in doc.items() if key not in projection})
     return copy.deepcopy({key: value for key, value in doc.items() if key == "_id" or projection.get(key)})
 
 
@@ -107,8 +109,10 @@ class Collection:
         doc.update(new)
         return copy.deepcopy(doc)
 
-    async def update_one(self, query, update, **kwargs):
+    async def update_one(self, query, update, upsert=False, **kwargs):
         result = await self.find_one_and_update(query, update)
+        if result is None and upsert:
+            await self.insert_one({**query, **update.get("$set", {})})
         return SimpleNamespace(modified_count=int(result is not None))
 
     async def delete_one(self, query):

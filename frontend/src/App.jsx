@@ -14,6 +14,7 @@ import "./App.css";
 import { Link, useNavigate } from "react-router-dom";
 import { useAuth } from "./auth-context";
 import { API_BASE } from "./api";
+import { BUYER_ROLES } from "./buyer-roles";
 
 
 const ACCOUNT_TYPES = [
@@ -408,7 +409,8 @@ function App() {
         setMessageType("success");
         setFormData((current) => ({ ...current, password: "" }));
         setUser(data);
-        navigate(data.account_type === "textile_supplier" ? "/supplier" : "/factories", { replace: true });
+        navigate(data.account_type === "textile_supplier" ? "/supplier"
+          : BUYER_ROLES.includes(data.account_type) ? "/buying-house" : "/factories", { replace: true });
       }
     } catch (error) {
       if (!stillCurrent()) return;

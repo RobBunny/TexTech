@@ -10,10 +10,13 @@ from pydantic import BaseModel, EmailStr, Field, TypeAdapter, ValidationError
 from pwdlib import PasswordHash
 from pymongo.errors import ConnectionFailure, DuplicateKeyError, OperationFailure
 
-from database import client, users_collection, sessions_collection, factories_collection, fabrics_collection
+from database import (client, users_collection, sessions_collection, factories_collection, fabrics_collection,
+                      buying_houses_collection, demo_factories_collection)
 from sessions import router as session_router, establish, settings
 from factories import router as factory_router, create_indexes
 from fabrics import router as fabric_router, create_indexes as create_fabric_indexes
+from buying_house_catalog import seed_demo_buying_houses
+from factory_catalog import seed_demo_factories
 from email_delivery import EmailDeliveryError, EmailSubmissionUncertain, SMTPEmailSender, _log_failure
 from email_verification import create_token_fields, verify_email, TOKEN_PATTERN
 from password_reset import issue_password_reset, reset_password, TOKEN_INDEX_NAME as RESET_TOKEN_INDEX_NAME
@@ -29,6 +32,12 @@ async def lifespan(app: FastAPI):
     try:
         await client.admin.command("ping")
         await users_collection.create_index("work_email", unique=True)
+        # Demo data never touches the supplier-owned `factories` collection; sample
+        # factories live in `demo_factories`. Seeding only runs when enabled.
+        await buying_houses_collection.create_index("id", unique=True)
+        await demo_factories_collection.create_index("id", unique=True)
+        await seed_demo_buying_houses(buying_houses_collection)
+        await seed_demo_factories(demo_factories_collection)
         try:
             await users_collection.create_index(
                 "email_verification_token_hash",
@@ -139,6 +148,30 @@ async def home():
 async def health():
     await client.admin.command("ping")
     return {"status": "ok", "database": "connected"}
+
+
+@app.get("/api/buying-houses")
+async def list_buying_houses():
+    try:
+        cursor = buying_houses_collection.find({}, {"_id": 0}).sort(
+            [("sort_order", 1), ("name", 1)]
+        )
+        return await cursor.to_list(length=250)
+    except (ConnectionFailure, OperationFailure):
+        raise HTTPException(status_code=503, detail="Buying house directory temporarily unavailable") from None
+
+
+# Fictional sample factories for the buying-house demo. The real, supplier-owned
+# directory is GET /api/factories (factories.py); this never reads that collection.
+@app.get("/api/demo/factories")
+async def list_demo_factories():
+    try:
+        cursor = demo_factories_collection.find({}, {"_id": 0}).sort(
+            [("sort_order", 1), ("name", 1)]
+        )
+        return await cursor.to_list(length=250)
+    except (ConnectionFailure, OperationFailure):
+        raise HTTPException(status_code=503, detail="Demo factory directory temporarily unavailable") from None
 
 
 @app.post("/api/auth/register", status_code=201)

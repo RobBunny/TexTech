@@ -20,3 +20,7 @@ users_collection = db["users"]
 sessions_collection = db["sessions"]
 factories_collection = db["factories"]
 fabrics_collection = db["fabrics"]
+buying_houses_collection = db["buying_houses"]
+# Fictional sample factories for the buying-house demo. Kept apart from the real
+# supplier-owned `factories` collection so demo records never mix with real ones.
+demo_factories_collection = db["demo_factories"]

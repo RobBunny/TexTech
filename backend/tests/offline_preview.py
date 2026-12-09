@@ -23,6 +23,15 @@ async def prepare():
     module.app.state.sessions = Collection()
     module.app.state.factories = Collection(unique=("owner_id", "slug"))
     module.app.state.fabrics = Collection(unique=(("factory_id", "reference_key"),))
+    # The buying-house demo uses its own fictional sample records, seeded here
+    # regardless of DEMO_DATA_ENABLED because this sandbox is in-memory only.
+    import buying_house_catalog, factory_catalog
+    module.buying_houses_collection = Collection(unique=("id",))
+    module.demo_factories_collection = Collection(unique=("id",))
+    for profile in buying_house_catalog.DEMO_BUYING_HOUSES:
+        await module.buying_houses_collection.insert_one(profile)
+    for profile in factory_catalog.DEMO_FACTORIES:
+        await module.demo_factories_collection.insert_one(profile)
     for email, role in (("supplier@example.com", "textile_supplier"), ("buyer@example.com", "buying_house")):
         await users.insert_one({"full_name": "Local test account", "work_email": email,
             "account_type": role, "organization": "Offline workspace", "email_verified": True,
