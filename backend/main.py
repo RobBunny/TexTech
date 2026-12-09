@@ -12,18 +12,6 @@ from decimal import Decimal, InvalidOperation, ROUND_HALF_UP
 from typing import Literal, Optional
 from urllib.parse import parse_qs, quote, urlsplit
 
-<<<<<<< Updated upstream
-from fastapi import FastAPI, HTTPException
-from fastapi.middleware.cors import CORSMiddleware
-from pydantic import BaseModel, EmailStr, Field
-from pwdlib import PasswordHash
-from pymongo.errors import DuplicateKeyError
-
-from database import client, users_collection
-
-
-password_hash = PasswordHash.recommended()
-=======
 from fastapi import BackgroundTasks, Depends, FastAPI, HTTPException, Query, Request, Response
 from fastapi.middleware.cors import CORSMiddleware
 from gridfs.asynchronous import AsyncGridFSBucket
@@ -141,17 +129,10 @@ async def ensure_phone_unique_index():
         logging.warning(
             "Unique phone index was not created because duplicate phone numbers exist."
         )
->>>>>>> Stashed changes
 
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
-<<<<<<< Updated upstream
-    await client.admin.command("ping")
-    await users_collection.create_index("work_email", unique=True)
-    yield
-    await client.close()
-=======
     try:
         await client.admin.command("ping")
         await users_collection.create_index("work_email", unique=True)
@@ -212,7 +193,6 @@ async def lifespan(app: FastAPI):
         yield
     finally:
         await client.close()
->>>>>>> Stashed changes
 
 
 app = FastAPI(title="TexTech API", lifespan=lifespan)
@@ -806,14 +786,6 @@ async def register(data: SignupData):
             "success_stories": [item.strip() for item in data.success_stories if item.strip()],
         })
 
-<<<<<<< Updated upstream
-    try:
-        result = await users_collection.insert_one(user)
-    except DuplicateKeyError:
-        raise HTTPException(
-            status_code=409,
-            detail="An account with this email already exists"
-=======
     for attempt in range(3):
         token, fields = create_token_fields()
         user.update(fields)
@@ -867,22 +839,11 @@ async def register(data: SignupData):
             "Your account was created, but email submission could not be confirmed. "
             "The email may still arrive; check your inbox. Do not register again. "
             "Log in to request another verification email."
->>>>>>> Stashed changes
         )
 
     return {
         "message": "Registration successful",
         "user_id": str(result.inserted_id),
-<<<<<<< Updated upstream
-        "email_verification_required": True
-    }
-
-
-@app.post("/api/auth/login")
-async def login(data: LoginData):
-    email = str(data.work_email).lower()
-    user = await users_collection.find_one({"work_email": email})
-=======
         "email_verification_required": True,
         "approval_required": data.account_type == "foreign_buyer",
         "buyer_approval_status": user["buyer_approval_status"],
@@ -1014,7 +975,6 @@ async def login(data: LoginData, request: Request, response: Response):
         user = await users_collection.find_one(query)
     except (ConnectionFailure, OperationFailure):
         raise HTTPException(status_code=503, detail="Login temporarily unavailable") from None
->>>>>>> Stashed changes
 
     if (
         user is None
@@ -1026,8 +986,6 @@ async def login(data: LoginData, request: Request, response: Response):
             detail="Invalid email, password, or account type"
         )
 
-<<<<<<< Updated upstream
-=======
     if user.get("email_verified") is not True:
         raise HTTPException(status_code=403, detail="Email verification required before login")
     session_token = secrets.token_urlsafe(32)
@@ -1051,15 +1009,11 @@ async def login(data: LoginData, request: Request, response: Response):
         max_age=int(SESSION_LIFETIME.total_seconds()),
         path="/",
     )
->>>>>>> Stashed changes
     return {
         "user_id": str(user["_id"]),
         "full_name": user["full_name"],
         "account_type": user["account_type"],
         "organization": user["organization"],
-<<<<<<< Updated upstream
-    }
-=======
         "buyer_approval_status": get_buyer_approval_status(user),
     }
 
@@ -3766,4 +3720,3 @@ async def reset_password_endpoint(request: Request):
     if not changed:
         raise HTTPException(status_code=400, detail=invalid_detail)
     return {"message": "Password reset successfully. Log in with your new password; email verification is still required."}
->>>>>>> Stashed changes

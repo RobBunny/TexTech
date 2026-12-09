@@ -34,6 +34,7 @@ def load_main():
         "shipments_collection",
         "payments_collection",
         "buying_house_orders_collection",
+        "buying_houses_collection",
         "notifications_collection",
         "buying_house_reviews_collection",
         "buying_house_issues_collection",

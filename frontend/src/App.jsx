@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   ArrowRight,
   Building2,
@@ -73,6 +73,37 @@ function Brand() {
   );
 }
 
+function readVerificationFragment() {
+  const fragment = window.location.hash.slice(1);
+  if (!fragment.startsWith("verify-email=")) return null;
+  const parameters = new URLSearchParams(fragment);
+  return parameters.get("verify-email") || "";
+}
+
+function clearVerificationFragment() {
+  if (!window.location.hash.slice(1).startsWith("verify-email=")) return;
+  const remaining = window.location.hash.slice(1).split("&")
+    .filter((part) => part.split("=")[0] !== "verify-email").join("&");
+  window.history.replaceState(window.history.state, "",
+    `${window.location.pathname}${window.location.search}${remaining ? `#${remaining}` : ""}`);
+}
+
+function readResetFragment() {
+  const fragment = window.location.hash.slice(1);
+  if (!fragment.startsWith("reset-password=")) return null;
+  return new URLSearchParams(fragment).get("reset-password") || "";
+}
+
+function clearResetFragment() {
+  if (!window.location.hash.slice(1).startsWith("reset-password=")) return;
+  const remaining = window.location.hash.slice(1).split("&")
+    .filter((part) => part.split("=")[0] !== "reset-password").join("&");
+  window.history.replaceState(window.history.state, "",
+    `${window.location.pathname}${window.location.search}${remaining ? `#${remaining}` : ""}`);
+}
+
+const RESET_REQUEST_NOTICE = "If an account exists for this email, a password-reset link may arrive. Check your inbox and spam folder.";
+
 function App() {
   const [isSignup, setIsSignup] = useState(false);
   const [isForgotPassword, setIsForgotPassword] = useState(false);
@@ -101,8 +132,6 @@ function App() {
   const [messageType, setMessageType] = useState("");
   const [canResendVerification, setCanResendVerification] = useState(false);
   const [loading, setLoading] = useState(false);
-<<<<<<< Updated upstream
-=======
   const [verificationToken, setVerificationToken] = useState(readVerificationFragment);
   const [verificationResult, setVerificationResult] = useState("ready");
   const [signupNotice, setSignupNotice] = useState(null);
@@ -286,7 +315,6 @@ function App() {
     }
   }
 
->>>>>>> Stashed changes
   const selectedAccountType = ACCOUNT_TYPES.find(
     (type) => type.value === accountType
   );
@@ -299,16 +327,30 @@ function App() {
     }));
   }
 
-  async function submitRequest(path, payload, fallback) {
+  async function submitRequest(path, payload, fallback, signal) {
     const response = await fetch(`${API_BASE}${path}`, {
       method: "POST",
       credentials: "include",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(payload)
+      body: JSON.stringify(payload),
+      signal
     });
-    const data = await response.json();
+    let data;
+    try {
+      data = await response.json();
+    } catch {
+      const error = new Error(fallback);
+      error.status = response.status;
+      throw error;
+    }
     if (!response.ok) {
-      throw new Error(data.detail || fallback);
+      // Use local messages: never display raw response bodies or validation inputs.
+      const error = new Error(fallback);
+      error.status = response.status;
+      throw error;
+    }
+    if (!data || typeof data !== "object" || Array.isArray(data)) {
+      throw new Error(fallback);
     }
     return data;
   }
@@ -344,16 +386,9 @@ function App() {
 
   async function handleSubmit(event) {
     event.preventDefault();
+    if (pendingRequest.current) return;
     setMessage("");
     setMessageType("");
-
-    if (isForgotPassword) {
-      setMessage(
-        "Password reset is not set up on the server yet. Please contact your TexTech administrator."
-      );
-      setMessageType("info");
-      return;
-    }
 
     if (isSignup) {
       if (formData.password.length < 8) {
@@ -373,10 +408,22 @@ function App() {
       }
     }
 
+    const controller = new AbortController();
+    const version = screenVersion.current;
+    const submittingSignup = isSignup;
+    const submittingForgot = isForgotPassword;
+    pendingRequest.current = controller;
+    const stillCurrent = () => version === screenVersion.current && !controller.signal.aborted;
     setLoading(true);
     try {
-      if (isSignup) {
-        await submitRequest(
+      if (isForgotPassword) {
+        await submitRequest("/api/auth/forgot-password", { work_email: formData.email.trim() },
+          "Reset request could not be confirmed. Please try again later.", controller.signal);
+        if (!stillCurrent()) return;
+        setMessage(RESET_REQUEST_NOTICE);
+        setMessageType("info");
+      } else if (isSignup) {
+        const data = await submitRequest(
           "/api/auth/register",
           {
             full_name: formData.fullName.trim(),
@@ -402,13 +449,10 @@ function App() {
             } : {}),
             password: formData.password
           },
-          "Registration failed. Please try again."
+          "Registration could not be confirmed. Your account may have been created; do not immediately register again.",
+          controller.signal
         );
 
-<<<<<<< Updated upstream
-        setMessage("Your account has been created. You can now log in.");
-        setMessageType("success");
-=======
         if (!stillCurrent()) return;
         const notices = {
           submitted: "Your account was created and a verification email was submitted. Check your inbox and spam folder. Use the email link to verify before logging in.",
@@ -420,7 +464,6 @@ function App() {
           text: `${Object.hasOwn(notices, status) ? notices[status] : "Your account was created, but email submission status is unknown. Check your inbox for a verification link or return to login to request another one."}${data.approval_required ? " Your foreign buyer account will remain pending until an administrator approves it; quotation requests and orders are unavailable until then." : ""}`,
           type: status === "failed" ? "error" : "info"
         });
->>>>>>> Stashed changes
         setFormData((current) => ({
           ...current,
           fullName: "",
@@ -448,12 +491,10 @@ function App() {
             password: formData.password,
             account_type: accountType
           },
-          "Login failed. Please try again."
+          "Login could not be completed. Please try again.",
+          controller.signal
         );
 
-<<<<<<< Updated upstream
-        setMessage(`Welcome back, ${data.full_name}.`);
-=======
         if (!stillCurrent()) return;
         if (typeof data.full_name !== "string" || !data.user_id) {
           throw new Error("Login confirmation missing");
@@ -463,19 +504,11 @@ function App() {
             ? `Welcome back, ${data.full_name}. Your foreign buyer account was not approved. Contact an administrator before placing quotations or orders.`
             : `Welcome back, ${data.full_name}. Your account is awaiting administrator approval. Quotations and orders will be available after approval.`
           : `Welcome back, ${data.full_name}.`);
->>>>>>> Stashed changes
         setMessageType("success");
         setActiveAccount(data);
         setFormData((current) => ({ ...current, password: "" }));
       }
     } catch (error) {
-<<<<<<< Updated upstream
-      setMessage(
-        error instanceof TypeError
-          ? "Could not connect to TexTech's server. Please check that the backend is running."
-          : error.message
-      );
-=======
       if (!stillCurrent()) return;
       if (submittingForgot) {
         setMessage(error.status === 422 ? "Enter a valid work email address." : "Reset request could not be confirmed. Please try again later.");
@@ -500,21 +533,20 @@ function App() {
           : "Login is temporarily unavailable. Please try again later.";
       }
       setMessage(text);
->>>>>>> Stashed changes
       setMessageType("error");
     } finally {
-      setLoading(false);
+      if (stillCurrent()) {
+        pendingRequest.current = null;
+        setLoading(false);
+      }
     }
   }
 
   function switchPage(showSignup) {
-<<<<<<< Updated upstream
-=======
     leaveVerification();
     if (showSignup && accountType === "admin_authority") {
       setAccountType("foreign_buyer");
     }
->>>>>>> Stashed changes
     setIsSignup(showSignup);
     setIsForgotPassword(false);
     setMessage("");
@@ -523,6 +555,7 @@ function App() {
   }
 
   function chooseAccountType(value) {
+    leaveVerification();
     setAccountType(value);
     setIsSignup(false);
     setIsForgotPassword(false);
@@ -532,6 +565,9 @@ function App() {
   }
 
   function showForgotPassword() {
+    leaveVerification();
+    setFormData((current) => ({ ...current, password: "", confirmPassword: "" }));
+    setSignupNotice(null);
     setIsForgotPassword(true);
     setMessage("");
     setMessageType("");
@@ -557,8 +593,8 @@ function App() {
   }
 
   return (
-    <div className={`auth-page${isSignup ? " signup-mode" : " login-mode"}`}>
-      {!isSignup && (
+    <div className={`auth-page${isSignup || isVerification || isReset || signupNotice ? " signup-mode" : " login-mode"}`}>
+      {!isSignup && !isVerification && !isReset && !signupNotice && (
         <aside className="role-sidebar">
           <Brand />
           <AccountTypeOptions
@@ -584,7 +620,7 @@ function App() {
           </header>
         )}
 
-        {!isSignup && (
+        {!isSignup && !isVerification && !isReset && !signupNotice && (
           <div className="mobile-role-selector">
             <AccountTypeOptions
               accountType={accountType}
@@ -593,8 +629,6 @@ function App() {
           </div>
         )}
 
-<<<<<<< Updated upstream
-=======
         {isReset ? (
           <section className="auth-card verification-card">
             <div className="form-heading">
@@ -660,7 +694,6 @@ function App() {
             </p>
           </section>
         ) : (
->>>>>>> Stashed changes
         <section className="auth-card">
           <div className="form-heading">
             <span className="eyebrow">
@@ -693,7 +726,7 @@ function App() {
                 <select
                   id="accountType"
                   value={accountType}
-                  onChange={(event) => setAccountType(event.target.value)}
+                  onChange={(event) => { cancelPending(); setAccountType(event.target.value); }}
                 >
                   {PUBLIC_ACCOUNT_TYPES.map((type) => (
                     <option key={type.value} value={type.value}>
@@ -1004,7 +1037,7 @@ function App() {
               {loading
                 ? isSignup
                   ? "Creating account..."
-                  : "Logging in..."
+                  : isForgotPassword ? "Requesting reset link..." : "Logging in..."
                 : isSignup
                   ? "Create Account"
                   : isForgotPassword
@@ -1033,6 +1066,7 @@ function App() {
             Your information is protected and handled securely.
           </p>
         </section>
+        )}
       </main>
     </div>
   );
