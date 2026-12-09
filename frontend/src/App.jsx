@@ -10,11 +10,21 @@ import {
   Phone,
   UserRound
 } from "lucide-react";
+import BuyerDashboard from "./BuyerDashboard.jsx";
+import AdminDashboard from "./AdminDashboard.jsx";
 import "./App.css";
 
-const API_BASE = (
-  import.meta.env.VITE_API_URL || "http://127.0.0.1:8000"
-).replace(/\/$/, "");
+const LOCAL_API_HOSTS = new Set(["localhost", "127.0.0.1"]);
+const DEFAULT_API_BASE = LOCAL_API_HOSTS.has(window.location.hostname)
+  ? `http://${window.location.hostname}:8000`
+  : window.location.origin;
+const API_BASE = (() => {
+  const base = import.meta.env.VITE_API_URL || DEFAULT_API_BASE;
+  if (!LOCAL_API_HOSTS.has(window.location.hostname)) return base.replace(/\/$/, "");
+  const url = new URL(base, window.location.origin);
+  if (LOCAL_API_HOSTS.has(url.hostname)) url.hostname = window.location.hostname;
+  return url.toString().replace(/\/$/, "");
+})();
 
 const ACCOUNT_TYPES = [
   { value: "foreign_buyer", label: "Foreign buyer / brands" },
@@ -22,6 +32,9 @@ const ACCOUNT_TYPES = [
   { value: "textile_supplier", label: "Textile and fabric suppliers" },
   { value: "admin_authority", label: "Admin / authority" }
 ];
+const PUBLIC_ACCOUNT_TYPES = ACCOUNT_TYPES.filter(
+  (type) => type.value !== "admin_authority"
+);
 
 function AccountTypeOptions({ accountType, onSelect, className = "" }) {
   return (
@@ -71,13 +84,209 @@ function App() {
     email: "",
     phone: "",
     company: "",
+    country: "",
+    website: "",
+    contactPerson: "",
+    description: "",
+    publicEmail: "",
+    publicPhone: "",
+    services: "",
+    specialties: "",
+    successStories: "",
     password: "",
     confirmPassword: "",
     terms: false
   });
   const [message, setMessage] = useState("");
   const [messageType, setMessageType] = useState("");
+  const [canResendVerification, setCanResendVerification] = useState(false);
   const [loading, setLoading] = useState(false);
+<<<<<<< Updated upstream
+=======
+  const [verificationToken, setVerificationToken] = useState(readVerificationFragment);
+  const [verificationResult, setVerificationResult] = useState("ready");
+  const [signupNotice, setSignupNotice] = useState(null);
+  const [activeAccount, setActiveAccount] = useState(null);
+  const [resetToken, setResetToken] = useState(readResetFragment);
+  const [resetResult, setResetResult] = useState("ready");
+  const isReset = resetToken !== null;
+  const resetScreen = useRef(isReset);
+  const pendingRequest = useRef(null);
+  const screenVersion = useRef(0);
+  const isVerification = verificationToken !== null;
+
+  useEffect(() => {
+    let active = true;
+    fetch(`${API_BASE}/api/auth/me`, { credentials: "include" })
+      .then(async (response) => {
+        if (!response.ok) return null;
+        return response.json();
+      })
+      .then((account) => {
+        if (active && account?.user_id) setActiveAccount(account);
+      })
+      .catch(() => {
+        if (active) {
+          setMessage("Your saved session could not be checked. Sign in again to continue.");
+          setMessageType("error");
+        }
+      });
+    return () => { active = false; };
+  }, []);
+
+  function cancelPending() {
+    screenVersion.current += 1;
+    pendingRequest.current?.abort();
+    pendingRequest.current = null;
+    setLoading(false);
+  }
+
+  useEffect(() => {
+    function onHashChange() {
+      screenVersion.current += 1;
+      pendingRequest.current?.abort();
+      pendingRequest.current = null;
+      setLoading(false);
+      setVerificationToken(readVerificationFragment());
+      const nextReset = readResetFragment();
+      if (resetScreen.current || nextReset !== null) {
+        setFormData((current) => ({ ...current, password: "", confirmPassword: "" }));
+        setShowPassword(false);
+        setShowConfirmPassword(false);
+      }
+      resetScreen.current = nextReset !== null;
+      setResetToken(nextReset);
+      setResetResult("ready");
+      setVerificationResult("ready");
+      setSignupNotice(null);
+      setMessage("");
+      setMessageType("");
+    }
+    window.addEventListener("hashchange", onHashChange);
+    return () => {
+      window.removeEventListener("hashchange", onHashChange);
+      screenVersion.current += 1;
+      pendingRequest.current?.abort();
+      pendingRequest.current = null;
+    };
+  }, []);
+
+  function leaveVerification() {
+    cancelPending();
+    clearVerificationFragment();
+    clearResetFragment();
+    setResetToken(null);
+    setResetResult("ready");
+    if (resetScreen.current || isForgotPassword) {
+      setFormData((current) => ({ ...current, password: "", confirmPassword: "" }));
+      setShowPassword(false);
+      setShowConfirmPassword(false);
+    }
+    resetScreen.current = false;
+    setVerificationToken(null);
+    setVerificationResult("ready");
+    setSignupNotice(null);
+    setIsSignup(false);
+    setIsForgotPassword(false);
+    setMessage("");
+    setMessageType("");
+  }
+
+  async function handleVerify() {
+    if (pendingRequest.current || verificationResult !== "ready") return;
+    const controller = new AbortController();
+    const version = screenVersion.current;
+    pendingRequest.current = controller;
+    const stillCurrent = () => version === screenVersion.current && !controller.signal.aborted;
+    setLoading(true);
+    setMessage("");
+    try {
+      const data = await submitRequest("/api/auth/verify-email", { token: verificationToken },
+        "Email verification could not be confirmed. Please try again.", controller.signal);
+      if (!stillCurrent()) return;
+      if (data.message !== "Email verified successfully") {
+        throw new Error("Verification confirmation missing");
+      }
+      setVerificationResult("success");
+      setVerificationToken("");
+      clearVerificationFragment();
+      setMessage("Your email is verified. You can now log in.");
+      setMessageType("success");
+    } catch (error) {
+      if (!stillCurrent()) return;
+      if (error.status === 400) {
+        setVerificationResult("invalid");
+        setVerificationToken("");
+        clearVerificationFragment();
+        setMessage("This verification link is invalid, expired, or already used. If you have already verified your email, return to login. Otherwise, log in to request a new verification link.");
+      } else {
+        setMessage("Email verification could not be confirmed. The server may be temporarily unavailable. Try again; if the link was already processed, return to login.");
+      }
+      setMessageType("error");
+    } finally {
+      if (stillCurrent()) {
+        pendingRequest.current = null;
+        setLoading(false);
+      }
+    }
+  }
+
+  async function handleReset(event) {
+    event.preventDefault();
+    if (pendingRequest.current || resetResult !== "ready") return;
+    setMessage("");
+    setMessageType("");
+    if (formData.password.length < 8 || formData.password.length > 128) {
+      setMessage("Password must contain 8 to 128 characters.");
+      setMessageType("error");
+      return;
+    }
+    if (formData.password !== formData.confirmPassword) {
+      setMessage("Passwords do not match.");
+      setMessageType("error");
+      return;
+    }
+    const controller = new AbortController();
+    const version = screenVersion.current;
+    pendingRequest.current = controller;
+    const stillCurrent = () => version === screenVersion.current && !controller.signal.aborted;
+    setLoading(true);
+    try {
+      const data = await submitRequest("/api/auth/reset-password",
+        { token: resetToken, new_password: formData.password },
+        "Password reset could not be confirmed.", controller.signal);
+      if (!stillCurrent()) return;
+      if (data.message !== "Password reset successfully. Log in with your new password; email verification is still required.") {
+        throw new Error("Reset confirmation missing");
+      }
+      setResetResult("success");
+      setResetToken("");
+      clearResetFragment();
+      setMessage("Your password has been reset. Return to login and use your new password. Email verification is still required.");
+      setMessageType("success");
+    } catch (error) {
+      if (!stillCurrent()) return;
+      if (error.status === 400) {
+        setResetResult("invalid");
+        setResetToken("");
+        clearResetFragment();
+        setMessage("This reset link is invalid, expired, or already used. If the reset was already processed, try logging in with your new password. Otherwise, request a new link.");
+      } else if (error.status === 422) {
+        setMessage("Password must contain 8 to 128 characters.");
+      } else {
+        setMessage("Password reset could not be confirmed. Try again later; if it was already processed, log in with your new password or request a new link.");
+      }
+      setMessageType("error");
+    } finally {
+      if (stillCurrent()) {
+        setFormData((current) => ({ ...current, password: "", confirmPassword: "" }));
+        pendingRequest.current = null;
+        setLoading(false);
+      }
+    }
+  }
+
+>>>>>>> Stashed changes
   const selectedAccountType = ACCOUNT_TYPES.find(
     (type) => type.value === accountType
   );
@@ -93,6 +302,7 @@ function App() {
   async function submitRequest(path, payload, fallback) {
     const response = await fetch(`${API_BASE}${path}`, {
       method: "POST",
+      credentials: "include",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(payload)
     });
@@ -101,6 +311,35 @@ function App() {
       throw new Error(data.detail || fallback);
     }
     return data;
+  }
+
+  async function handleResendVerification() {
+    if (pendingRequest.current) return;
+    const controller = new AbortController();
+    const version = screenVersion.current;
+    pendingRequest.current = controller;
+    setLoading(true);
+    try {
+      await submitRequest(
+        "/api/auth/resend-verification",
+        { work_email: formData.email.trim() },
+        "Verification email request could not be confirmed. Please try again later.",
+        controller.signal
+      );
+      if (version !== screenVersion.current || controller.signal.aborted) return;
+      setMessage("If this address belongs to an unverified account and a request is eligible, a resend was attempted. This does not confirm delivery. Check your inbox and spam folder; if no email arrives, the server's SMTP settings may need configuration.");
+      setMessageType("info");
+      setCanResendVerification(false);
+    } catch {
+      if (version !== screenVersion.current || controller.signal.aborted) return;
+      setMessage("Verification email request could not be confirmed. Please try again later.");
+      setMessageType("error");
+    } finally {
+      if (version === screenVersion.current && !controller.signal.aborted) {
+        pendingRequest.current = null;
+        setLoading(false);
+      }
+    }
   }
 
   async function handleSubmit(event) {
@@ -145,18 +384,57 @@ function App() {
             phone: formData.phone.trim(),
             account_type: accountType,
             organization: formData.company.trim(),
+            ...(accountType === "foreign_buyer" ? {
+              country: formData.country.trim(),
+              website: formData.website.trim(),
+              contact_person: formData.contactPerson.trim()
+            } : {}),
+            ...(accountType === "buying_house" ? {
+              country: formData.country.trim() || null,
+              website: formData.website.trim(),
+              contact_person: formData.contactPerson.trim() || null,
+              description: formData.description.trim(),
+              public_email: formData.publicEmail.trim() || null,
+              public_phone: formData.publicPhone.trim() || null,
+              services: formData.services.split(/\r?\n/).map((value) => value.trim()).filter(Boolean),
+              specialties: formData.specialties.split(/\r?\n/).map((value) => value.trim()).filter(Boolean),
+              success_stories: formData.successStories.split(/\r?\n/).map((value) => value.trim()).filter(Boolean)
+            } : {}),
             password: formData.password
           },
           "Registration failed. Please try again."
         );
 
+<<<<<<< Updated upstream
         setMessage("Your account has been created. You can now log in.");
         setMessageType("success");
+=======
+        if (!stillCurrent()) return;
+        const notices = {
+          submitted: "Your account was created and a verification email was submitted. Check your inbox and spam folder. Use the email link to verify before logging in.",
+          failed: "Your account was created, but the verification email could not be submitted. Do not register again. Return to login and request another verification email.",
+          uncertain: "Your account was created, but email submission could not be confirmed. The email may still arrive; check your inbox and spam folder. If it does not arrive, return to login and request another verification email. Do not register again."
+        };
+        const status = data.verification_email_status;
+        setSignupNotice({
+          text: `${Object.hasOwn(notices, status) ? notices[status] : "Your account was created, but email submission status is unknown. Check your inbox for a verification link or return to login to request another one."}${data.approval_required ? " Your foreign buyer account will remain pending until an administrator approves it; quotation requests and orders are unavailable until then." : ""}`,
+          type: status === "failed" ? "error" : "info"
+        });
+>>>>>>> Stashed changes
         setFormData((current) => ({
           ...current,
           fullName: "",
           phone: "",
           company: "",
+          country: "",
+          website: "",
+          contactPerson: "",
+          description: "",
+          publicEmail: "",
+          publicPhone: "",
+          services: "",
+          specialties: "",
+          successStories: "",
           password: "",
           confirmPassword: "",
           terms: false
@@ -173,16 +451,56 @@ function App() {
           "Login failed. Please try again."
         );
 
+<<<<<<< Updated upstream
         setMessage(`Welcome back, ${data.full_name}.`);
+=======
+        if (!stillCurrent()) return;
+        if (typeof data.full_name !== "string" || !data.user_id) {
+          throw new Error("Login confirmation missing");
+        }
+        setMessage(data.account_type === "foreign_buyer" && data.buyer_approval_status !== "approved"
+          ? data.buyer_approval_status === "rejected"
+            ? `Welcome back, ${data.full_name}. Your foreign buyer account was not approved. Contact an administrator before placing quotations or orders.`
+            : `Welcome back, ${data.full_name}. Your account is awaiting administrator approval. Quotations and orders will be available after approval.`
+          : `Welcome back, ${data.full_name}.`);
+>>>>>>> Stashed changes
         setMessageType("success");
+        setActiveAccount(data);
         setFormData((current) => ({ ...current, password: "" }));
       }
     } catch (error) {
+<<<<<<< Updated upstream
       setMessage(
         error instanceof TypeError
           ? "Could not connect to TexTech's server. Please check that the backend is running."
           : error.message
       );
+=======
+      if (!stillCurrent()) return;
+      if (submittingForgot) {
+        setMessage(error.status === 422 ? "Enter a valid work email address." : "Reset request could not be confirmed. Please try again later.");
+        setMessageType("error");
+        return;
+      }
+      let text = submittingSignup
+        ? "Registration could not be confirmed. Your account may have been created; check your email before trying again."
+        : "Login could not be completed. Please try again.";
+      if (!submittingSignup && error.status === 403) {
+        text = "Verify your email before logging in. Open the verification link in your email, or request a new one below.";
+        setCanResendVerification(true);
+      } else if (!submittingSignup && error.status === 401) {
+        text = "Invalid email, password, or account type.";
+      } else if (submittingSignup && error.status === 409) {
+        text = "An account with this email or phone number already exists. Do not register again. Log in with the existing account to request another verification email.";
+      } else if (error.status === 422) {
+        text = "Please check your details and try again.";
+      } else if (error.status === 503) {
+        text = submittingSignup
+          ? "Registration is temporarily unavailable. Check your email before trying again if account creation was interrupted."
+          : "Login is temporarily unavailable. Please try again later.";
+      }
+      setMessage(text);
+>>>>>>> Stashed changes
       setMessageType("error");
     } finally {
       setLoading(false);
@@ -190,10 +508,18 @@ function App() {
   }
 
   function switchPage(showSignup) {
+<<<<<<< Updated upstream
+=======
+    leaveVerification();
+    if (showSignup && accountType === "admin_authority") {
+      setAccountType("foreign_buyer");
+    }
+>>>>>>> Stashed changes
     setIsSignup(showSignup);
     setIsForgotPassword(false);
     setMessage("");
     setMessageType("");
+    setCanResendVerification(false);
   }
 
   function chooseAccountType(value) {
@@ -202,12 +528,32 @@ function App() {
     setIsForgotPassword(false);
     setMessage("");
     setMessageType("");
+    setCanResendVerification(false);
   }
 
   function showForgotPassword() {
     setIsForgotPassword(true);
     setMessage("");
     setMessageType("");
+  }
+
+  async function handleLogout() {
+    try {
+      await submitRequest("/api/auth/logout", {}, "Logout could not be completed.");
+      setActiveAccount(null);
+      setMessage("");
+      setMessageType("");
+    } catch {
+      setMessage("Logout could not be confirmed. Please try again.");
+      setMessageType("error");
+    }
+  }
+
+  if (activeAccount && ["foreign_buyer", "buying_house"].includes(activeAccount.account_type)) {
+    return <BuyerDashboard account={activeAccount} onLogout={handleLogout} />;
+  }
+  if (activeAccount?.account_type === "admin_authority") {
+    return <AdminDashboard account={activeAccount} onLogout={handleLogout} />;
   }
 
   return (
@@ -247,6 +593,74 @@ function App() {
           </div>
         )}
 
+<<<<<<< Updated upstream
+=======
+        {isReset ? (
+          <section className="auth-card verification-card">
+            <div className="form-heading">
+              <span className="eyebrow">ACCOUNT RECOVERY</span>
+              <h1>{resetResult === "success" ? "Password reset" : "Reset your password"}</h1>
+              <p>Choose a new password. This link expires 10 minutes after it was issued.</p>
+            </div>
+            {resetResult === "ready" && (
+              <form onSubmit={handleReset}>
+                <div className="field">
+                  <label htmlFor="resetPassword">New password</label>
+                  <div className="input-wrap">
+                    <LockKeyhole size={18} />
+                    <input id="resetPassword" name="password" type={showPassword ? "text" : "password"}
+                      value={formData.password} onChange={handleChange} autoComplete="new-password"
+                      placeholder="8 to 128 characters" minLength={8} maxLength={128} required />
+                    <button className="eye-button" type="button" onClick={() => setShowPassword((visible) => !visible)}
+                      aria-label={showPassword ? "Hide password" : "Show password"}>
+                      {showPassword ? <EyeOff size={18} /> : <Eye size={18} />}
+                    </button>
+                  </div>
+                </div>
+                <div className="field">
+                  <label htmlFor="resetConfirmPassword">Confirm new password</label>
+                  <div className="input-wrap">
+                    <LockKeyhole size={18} />
+                    <input id="resetConfirmPassword" name="confirmPassword" type={showConfirmPassword ? "text" : "password"}
+                      value={formData.confirmPassword} onChange={handleChange} autoComplete="new-password"
+                      placeholder="Enter your new password again" minLength={8} maxLength={128} required />
+                    <button className="eye-button" type="button" onClick={() => setShowConfirmPassword((visible) => !visible)}
+                      aria-label={showConfirmPassword ? "Hide password" : "Show password"}>
+                      {showConfirmPassword ? <EyeOff size={18} /> : <Eye size={18} />}
+                    </button>
+                  </div>
+                </div>
+                <button className="submit-button" type="submit" disabled={loading}>
+                  {loading ? "Resetting password..." : "Reset password"}
+                </button>
+              </form>
+            )}
+            {message && <div className={`form-message ${messageType}`} role={messageType === "error" ? "alert" : "status"} aria-live="polite">{message}</div>}
+            {resetResult === "invalid" && <p className="login-prompt"><button className="form-link" type="button" onClick={showForgotPassword}>Request a new reset link</button></p>}
+            <p className="login-prompt"><button className="form-link" type="button" onClick={leaveVerification}>Return to login</button></p>
+          </section>
+        ) : isVerification || signupNotice ? (
+          <section className="auth-card verification-card">
+            <div className="form-heading">
+              <span className="eyebrow">EMAIL VERIFICATION</span>
+              <h1>{signupNotice ? "Check your email" : verificationResult === "success" ? "Email verified" : "Verify your email"}</h1>
+              <p>{signupNotice ? "Your account needs email verification before login." : "Confirm your email using the button below. Opening this page does not verify your account."}</p>
+            </div>
+            <div className={`form-message ${signupNotice?.type || messageType || "info"}`}
+              role={(signupNotice?.type || messageType) === "error" ? "alert" : "status"} aria-live="polite">
+              {signupNotice?.text || message || "This link expires 30 minutes after it was issued."}
+            </div>
+            {isVerification && verificationResult === "ready" && (
+              <button className="submit-button" type="button" disabled={loading} onClick={handleVerify}>
+                {loading ? "Verifying..." : "Verify email"}
+              </button>
+            )}
+            <p className="login-prompt">
+              <button className="form-link" type="button" onClick={leaveVerification}>Return to login</button>
+            </p>
+          </section>
+        ) : (
+>>>>>>> Stashed changes
         <section className="auth-card">
           <div className="form-heading">
             <span className="eyebrow">
@@ -281,7 +695,7 @@ function App() {
                   value={accountType}
                   onChange={(event) => setAccountType(event.target.value)}
                 >
-                  {ACCOUNT_TYPES.map((type) => (
+                  {PUBLIC_ACCOUNT_TYPES.map((type) => (
                     <option key={type.value} value={type.value}>
                       {type.label}
                     </option>
@@ -311,20 +725,24 @@ function App() {
 
             <div className="field">
               <label htmlFor="email">
-                {isForgotPassword ? "Email address" : "Work email address"}
+                {isForgotPassword
+                  ? "Email address"
+                  : isSignup ? "Work email address" : "Email or phone number"}
               </label>
               <div className="input-wrap">
                 <Mail size={18} />
                 <input
                   id="email"
                   name="email"
-                  type="email"
+                  type={isSignup || isForgotPassword ? "email" : "text"}
                   placeholder={
-                    isForgotPassword ? "you@example.com" : "you@company.com"
+                    isForgotPassword
+                      ? "you@example.com"
+                      : isSignup ? "you@company.com" : "you@example.com or phone number"
                   }
                   value={formData.email}
                   onChange={handleChange}
-                  autoComplete="email"
+                  autoComplete={isSignup || isForgotPassword ? "email" : "username"}
                   required
                 />
               </div>
@@ -368,6 +786,97 @@ function App() {
                     />
                   </div>
                 </div>
+                {accountType === "foreign_buyer" && (
+                  <>
+                    <div className="field">
+                      <label htmlFor="country">Country</label>
+                      <div className="input-wrap">
+                        <input
+                          id="country"
+                          name="country"
+                          type="text"
+                          placeholder="Country where your company is based"
+                          value={formData.country}
+                          onChange={handleChange}
+                          autoComplete="country-name"
+                          required
+                        />
+                      </div>
+                    </div>
+                    <div className="field">
+                      <label htmlFor="website">Company website</label>
+                      <div className="input-wrap">
+                        <input
+                          id="website"
+                          name="website"
+                          type="url"
+                          placeholder="https://example.com"
+                          value={formData.website}
+                          onChange={handleChange}
+                          autoComplete="url"
+                          required
+                        />
+                      </div>
+                    </div>
+                    <div className="field">
+                      <label htmlFor="contactPerson">Contact person</label>
+                      <div className="input-wrap">
+                        <UserRound size={18} />
+                        <input
+                          id="contactPerson"
+                          name="contactPerson"
+                          type="text"
+                          placeholder="Buyer contact person"
+                          value={formData.contactPerson}
+                          onChange={handleChange}
+                          autoComplete="name"
+                          required
+                        />
+                      </div>
+                    </div>
+                  </>
+                )}
+                {accountType === "buying_house" && (
+                  <div className="buying-house-signup-fields">
+                    <p className="field-hint">These details will appear publicly in the buyer directory. Demo success stories should be clearly identified as examples.</p>
+                    <div className="field">
+                      <label htmlFor="country">Operating country</label>
+                      <input id="country" name="country" value={formData.country} onChange={handleChange} autoComplete="country-name" />
+                    </div>
+                    <div className="field">
+                      <label htmlFor="website">Company website</label>
+                      <input id="website" name="website" type="url" placeholder="https://example.com" value={formData.website} onChange={handleChange} autoComplete="url" />
+                    </div>
+                    <div className="field">
+                      <label htmlFor="contactPerson">Public contact person</label>
+                      <input id="contactPerson" name="contactPerson" value={formData.contactPerson} onChange={handleChange} />
+                    </div>
+                    <div className="field">
+                      <label htmlFor="publicEmail">Public contact email</label>
+                      <input id="publicEmail" name="publicEmail" type="email" placeholder="Optional; shown publicly" value={formData.publicEmail} onChange={handleChange} />
+                    </div>
+                    <div className="field">
+                      <label htmlFor="publicPhone">Public contact phone</label>
+                      <input id="publicPhone" name="publicPhone" type="tel" placeholder="Optional; shown publicly" value={formData.publicPhone} onChange={handleChange} />
+                    </div>
+                    <div className="field">
+                      <label htmlFor="description">Company profile</label>
+                      <textarea id="description" name="description" maxLength="1500" value={formData.description} onChange={handleChange} />
+                    </div>
+                    <div className="field">
+                      <label htmlFor="services">Services (one per line)</label>
+                      <textarea id="services" name="services" value={formData.services} onChange={handleChange} placeholder={"Sourcing\nQuality inspection"} />
+                    </div>
+                    <div className="field">
+                      <label htmlFor="specialties">Product specialties (one per line)</label>
+                      <textarea id="specialties" name="specialties" value={formData.specialties} onChange={handleChange} placeholder={"Knitwear\nWoven apparel"} />
+                    </div>
+                    <div className="field">
+                      <label htmlFor="successStories">Success stories / case studies (one per line)</label>
+                      <textarea id="successStories" name="successStories" value={formData.successStories} onChange={handleChange} placeholder="Share verified outcomes and project context." />
+                    </div>
+                  </div>
+                )}
               </>
             )}
 
@@ -475,6 +984,20 @@ function App() {
               >
                 {message}
               </div>
+            )}
+
+            {canResendVerification && !isSignup && !isForgotPassword && (
+              <button
+                className="form-link"
+                type="button"
+                onClick={handleResendVerification}
+                disabled={loading || !formData.email.includes("@")}
+              >
+                {loading ? "Requesting verification email..." : "Resend verification email"}
+              </button>
+            )}
+            {canResendVerification && !isSignup && !isForgotPassword && !formData.email.includes("@") && (
+              <p className="field-hint">Enter your registered email address above to request a verification link.</p>
             )}
 
             <button className="submit-button" type="submit" disabled={loading}>

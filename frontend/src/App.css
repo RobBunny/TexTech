@@ -408,7 +408,7 @@ select {
   display: none;
 }
 
-@media (max-width: 760px) {
+@media (max-width:760px) {
   .auth-page.login-mode {
     grid-template-columns: 1fr;
   }
@@ -467,3 +467,610 @@ select {
     font-size: 30px;
   }
 }
+<<<<<<< Updated upstream
+=======
+
+.verification-card .form-message {
+  margin-bottom: 22px;
+}
+
+.verification-card button:focus-visible {
+  outline: 2px solid #496b56;
+  outline-offset: 4px;
+}
+
+.buyer-shell {
+  width: min(1180px, calc(100% - 40px));
+  margin: 0 auto;
+  padding: 38px 0 64px;
+}
+
+.buyer-header,
+.buyer-section-heading,
+.buyer-row,
+.fabric-actions,
+.buyer-nav {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.buyer-header {
+  gap: 24px;
+  margin-bottom: 28px;
+}
+
+.buyer-header h1,
+.buyer-section h2 {
+  margin: 8px 0;
+  color: #1c2e25;
+  font-family: "Playfair Display", serif;
+  font-weight: 500;
+}
+
+.buyer-header h1 {
+  font-size: 34px;
+}
+
+.buyer-logout,
+.buyer-nav button,
+.fabric-actions button,
+.buyer-row button,
+.quote-close {
+  border: 1px solid #d8ded8;
+  border-radius: 7px;
+  background: #fff;
+  color: #294b38;
+  cursor: pointer;
+}
+
+.buyer-logout {
+  padding: 10px 14px;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.approval-banner {
+  margin: 12px 0 0;
+  padding: 11px 14px;
+  border-radius: 7px;
+  background: #f4f0e7;
+  color: #70572b;
+  font-size: 13px;
+}
+
+.buyer-nav {
+  justify-content: flex-start;
+  gap: 8px;
+  padding-bottom: 14px;
+  border-bottom: 1px solid #e0e4df;
+  overflow-x: auto;
+}
+
+.buyer-nav button {
+  flex: 0 0 auto;
+  padding: 10px 13px;
+  font-size: 13px;
+}
+
+.buyer-nav button.active {
+  border-color: #244532;
+  background: #244532;
+  color: #fff;
+}
+
+.buyer-section {
+  margin-top: 25px;
+  padding: 26px;
+  border: 1px solid #e3e7e1;
+  border-radius: 12px;
+  background: #fff;
+  box-shadow: 0 10px 35px #263a2c0a;
+}
+
+.buyer-section h2 {
+  font-size: 27px;
+}
+
+.buyer-section-heading {
+  margin-bottom: 20px;
+  color: #496b56;
+}
+
+.buyer-message {
+  margin-top: 18px;
+  padding: 12px 15px;
+  border-radius: 7px;
+  font-size: 13px;
+}
+
+.buyer-message.success {
+  background: #eaf7ef;
+  color: #176b45;
+}
+
+.buyer-message.info {
+  background: #f4f0e7;
+  color: #70572b;
+}
+
+.buyer-message.error {
+  background: #fff0f0;
+  color: #a52828;
+}
+
+.fabric-filters {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 13px;
+  padding: 18px;
+  border-radius: 9px;
+  background: #f7f8f5;
+}
+
+.fabric-filters label,
+.buyer-form label,
+.quote-panel label,
+.quantity-field {
+  display: grid;
+  gap: 6px;
+  color: #4c594f;
+  font-size: 11px;
+  font-weight: 600;
+}
+
+.fabric-filters input,
+.fabric-filters select,
+.buyer-form input,
+.buyer-form select,
+.buyer-form textarea,
+.quote-panel input,
+.quantity-field input {
+  width: 100%;
+  min-height: 40px;
+  padding: 9px 10px;
+  border: 1px solid #dce1db;
+  border-radius: 6px;
+  background: #fff;
+  color: #25352b;
+  font: inherit;
+  font-size: 12px;
+}
+
+.buyer-primary {
+  min-height: 42px;
+  padding: 9px 14px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  align-self: end;
+  border: 0;
+  border-radius: 6px;
+  background: #244532;
+  color: #fff;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.buyer-primary:disabled,
+.fabric-actions button:disabled,
+.buyer-row button:disabled {
+  opacity: 0.6;
+  cursor: wait;
+}
+
+.buyer-secondary {
+  margin: 16px 0 0;
+  padding: 9px 12px;
+  border: 1px solid #cdd8ce;
+  border-radius: 6px;
+  background: #fff;
+  color: #244532;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.catalog-controls {
+  margin: 16px 0 10px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  color: #778078;
+  font-size: 12px;
+}
+
+.catalog-controls label {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  color: #435248;
+  font-weight: 600;
+}
+
+.catalog-controls select {
+  min-height: 38px;
+  padding: 7px 30px 7px 10px;
+  border: 1px solid #dce1db;
+  border-radius: 6px;
+  background: #fff;
+  color: #25352b;
+  font: inherit;
+}
+
+.buyer-filter-reset,
+.compare-heading button {
+  min-height: 40px;
+  padding: 8px 12px;
+  border: 1px solid #cdd8ce;
+  border-radius: 6px;
+  background: #fff;
+  color: #244532;
+  font: inherit;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.fabric-grid {
+  margin-top: 20px;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+}
+
+.fabric-card {
+  position: relative;
+  padding: 20px;
+  border: 1px solid #e3e7e1;
+  border-radius: 9px;
+  background: #fff;
+  transition: border-color 160ms ease, box-shadow 160ms ease, transform 160ms ease;
+}
+
+.fabric-card:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 12px 28px #263a2c12;
+}
+
+.fabric-card.is-selected {
+  border-color: #60846a;
+  box-shadow: 0 0 0 2px #60846a24;
+}
+
+.compare-select {
+  margin: -5px -5px 10px auto;
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 6px;
+  color: #496b56;
+  font-size: 11px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.compare-select input {
+  accent-color: #244532;
+}
+
+.fabric-compare {
+  margin-top: 20px;
+  padding: 18px;
+  border: 1px solid #dce6dc;
+  border-radius: 10px;
+  background: #f8faf7;
+}
+
+.compare-heading {
+  margin-bottom: 12px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.compare-heading h3 {
+  margin: 5px 0 0;
+  color: #1c2e25;
+  font-family: "Playfair Display", serif;
+  font-size: 20px;
+  font-weight: 500;
+}
+
+.compare-heading h3 span {
+  color: #718075;
+  font-family: sans-serif;
+  font-size: 12px;
+}
+
+.compare-table-wrap {
+  overflow-x: auto;
+}
+
+.compare-table-wrap table {
+  width: 100%;
+  border-collapse: collapse;
+  color: #344238;
+  font-size: 12px;
+  text-align: left;
+}
+
+.compare-table-wrap th,
+.compare-table-wrap td {
+  min-width: 120px;
+  padding: 10px;
+  border-bottom: 1px solid #e3e9e2;
+  vertical-align: top;
+}
+
+.compare-table-wrap thead th,
+.compare-table-wrap tbody th {
+  color: #536458;
+  font-weight: 700;
+}
+
+.compare-table-wrap thead th:first-child {
+  min-width: 110px;
+}
+
+.fabric-type {
+  color: #8c744d;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 1px;
+  text-transform: uppercase;
+}
+
+.fabric-card h3,
+.quote-panel h3 {
+  margin: 9px 0 6px;
+  color: #1c2e25;
+  font-family: "Playfair Display", serif;
+  font-size: 21px;
+  font-weight: 500;
+}
+
+.fabric-card > p,
+.buyer-row p {
+  margin: 5px 0 14px;
+  color: #777d77;
+  font-size: 12px;
+}
+
+.fabric-card dl {
+  margin: 15px 0;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.fabric-card dl div {
+  min-width: 0;
+}
+
+.fabric-card dt {
+  color: #858d85;
+  font-size: 10px;
+}
+
+.fabric-card dd {
+  margin: 3px 0 0;
+  color: #344238;
+  font-size: 12px;
+  overflow-wrap: anywhere;
+}
+
+.quantity-field {
+  max-width: 160px;
+}
+
+.fabric-actions {
+  justify-content: flex-start;
+  flex-wrap: wrap;
+  gap: 7px;
+  margin-top: 14px;
+}
+
+.fabric-actions button,
+.buyer-row button {
+  padding: 8px 10px;
+  font-size: 11px;
+}
+
+.quote-panel {
+  position: relative;
+  margin-top: 18px;
+  padding: 18px;
+  display: flex;
+  align-items: end;
+  gap: 14px;
+  border: 1px solid #ded5c2;
+  border-radius: 8px;
+  background: #fcfaf5;
+}
+
+.quote-panel h3 {
+  position: absolute;
+  top: 3px;
+}
+
+.custom-quote-panel {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+
+.custom-quote-panel h3 {
+  position: static;
+  grid-column: 1 / -1;
+  margin: 0;
+}
+
+.custom-quote-panel label {
+  margin-top: 0;
+}
+
+.quote-panel label {
+  margin-top: 34px;
+  flex: 1;
+}
+
+.quote-close {
+  position: absolute;
+  top: 10px;
+  right: 10px;
+  padding: 5px 8px;
+  font-size: 10px;
+}
+
+.buyer-row {
+  gap: 16px;
+  padding: 15px 0;
+  border-bottom: 1px solid #edf0eb;
+}
+
+.buyer-row strong {
+  color: #293b2f;
+  font-size: 13px;
+}
+
+.buyer-row p {
+  margin-bottom: 0;
+}
+
+.buyer-row-actions {
+  display: flex;
+  gap: 7px;
+}
+
+.buyer-form {
+  max-width: 520px;
+  display: grid;
+  gap: 14px;
+}
+
+.buyer-form textarea {
+  min-height: 100px;
+  resize: vertical;
+}
+
+.buyer-empty {
+  padding: 28px 10px;
+  color: #858d85;
+  font-size: 13px;
+  text-align: center;
+}
+
+@media (max-width: 780px) {
+  .buyer-shell {
+    width: min(100% - 28px, 620px);
+    padding-top: 24px;
+  }
+
+  .fabric-filters {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .fabric-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .buyer-section {
+    padding: 18px;
+  }
+
+  .quote-panel {
+    align-items: stretch;
+    flex-direction: column;
+  }
+
+  .custom-quote-panel {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .custom-quote-panel label,
+  .custom-quote-panel .buyer-primary {
+    margin-top: 0;
+  }
+}
+
+@media (max-width: 480px) {
+  .buyer-header {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+
+  .buyer-header h1 {
+    font-size: 29px;
+  }
+
+  .fabric-filters {
+    grid-template-columns: 1fr;
+  }
+
+  .buyer-row {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+
+  .catalog-controls,
+  .compare-heading {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+}
+
+.house-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(280px,1fr)); gap:18px; margin-top:24px; }
+.house-card,.house-detail { background:#fff; border:1px solid #e4e7ec; border-radius:16px; box-shadow:0 8px 30px rgba(20,35,50,.06); }
+.house-card { padding:22px; }.house-card h3 { margin:12px 0 4px; font-size:20px; }.house-card p { color:#596579; line-height:1.55; }
+.house-card-image { width:100%; height:170px; object-fit:cover; border-radius:12px; margin-bottom:16px; }.house-detail-image { width:100%; max-height:280px; object-fit:cover; border-radius:12px; margin:16px 0 4px; }.house-tagline { font-weight:600; color:#364152 !important; }.house-profile-facts { display:flex; flex-wrap:wrap; gap:10px; margin:18px 0; }.house-profile-facts div { min-width:120px; padding:10px 13px; background:#f8f9fb; border-radius:10px; }.house-profile-facts dt { color:#667085; font-size:12px; }.house-profile-facts dd { margin:4px 0 0; font-weight:700; }
+.house-request-page { max-width:920px; margin-inline:auto; }.house-request-profile { display:flex; flex-wrap:wrap; gap:8px 18px; align-items:center; padding:16px; margin:18px 0; border:1px solid #e4e7ec; border-radius:12px; background:#fff; }.house-request-profile a { color:#175b45; }.house-order-page-form { background:#fff; padding:22px; border:1px solid #e4e7ec; border-radius:14px; }.house-order-page-form .house-requirements-field { grid-column:1/-1; }.house-request-actions { grid-column:1/-1; display:flex; justify-content:flex-end; gap:10px; }.house-request-actions button { padding:10px 16px; border:1px solid #cfd5df; border-radius:8px; background:#fff; cursor:pointer; }
+.house-card-top { display:flex; justify-content:space-between; gap:8px; font-size:13px; }.verified-badge { color:#157347; background:#e9f7ef; border-radius:999px; padding:5px 10px; font-weight:700; font-size:12px; }
+.house-country { color:#777; }.house-tags { display:flex; flex-wrap:wrap; gap:7px; margin:16px 0; }.house-tags span { background:#f2f4f7; border-radius:999px; padding:6px 10px; font-size:12px; }
+.house-detail-backdrop { position:fixed; inset:0; z-index:50; display:flex; justify-content:center; align-items:flex-start; overflow-y:auto; padding:34px 16px; background:rgba(13,20,31,.62); }
+.house-detail { position:relative; width:min(760px,100%); padding:32px; }.house-detail h2 { margin:12px 0 4px; font-size:30px; }.house-detail-close { position:absolute; right:18px; top:18px; border:0; background:transparent; }
+.house-detail-columns { display:grid; grid-template-columns:1fr 1fr; gap:20px; margin:20px 0; }.house-detail-columns div { background:#f8f9fb; border-radius:12px; padding:16px; }.house-detail-columns ul { padding-left:18px; }
+.house-detail-actions { display:flex; gap:10px; flex-wrap:wrap; }.house-order-form { margin-top:24px; padding-top:20px; border-top:1px solid #e4e7ec; display:grid; grid-template-columns:1fr 1fr; gap:14px; }.house-order-form h3,.house-order-form textarea,.house-order-form .payment-note,.house-order-form button { grid-column:1/-1; }
+.house-order-form textarea { min-height:110px; resize:vertical; }.house-order-form label { display:grid; gap:7px; font-weight:600; }.house-order-form input,.house-order-form textarea,.house-order-form select { border:1px solid #cfd5df; border-radius:8px; padding:10px; }.payment-note { color:#6b7280; font-size:13px; background:#fff8e6; padding:10px; border-radius:8px; }
+.status-pill { display:inline-block; margin-top:8px; border-radius:999px; padding:5px 10px; font-size:12px; text-transform:capitalize; background:#fff1d6; color:#875a00; }
+.order-pdf-notice { position:fixed; right:24px; bottom:24px; z-index:45; display:grid; grid-template-columns:1fr auto auto; gap:10px; align-items:center; width:min(360px,calc(100% - 48px)); padding:14px; background:#fff; border:1px solid #8a9aaa; border-radius:12px; box-shadow:0 12px 40px rgba(0,0,0,.18); }.order-pdf-notice button { border:0; background:none; color:#b91c1c; font-weight:700; }
+.emergency-ai { position:fixed; right:24px; bottom:24px; z-index:44; }.ai-launch { height:48px; border:0; border-radius:24px; padding:0 18px; display:flex; align-items:center; gap:8px; color:white; background:#b91c1c; box-shadow:0 8px 24px rgba(185,28,28,.32); }.ai-panel { width:340px; height:430px; margin-bottom:10px; display:flex; flex-direction:column; overflow:hidden; background:white; border-radius:14px; border:1px solid #dfe3e8; box-shadow:0 18px 50px rgba(0,0,0,.2); }.ai-panel-heading { display:flex; justify-content:space-between; padding:14px; border-bottom:1px solid #eee; }.ai-panel-heading span { display:flex; gap:7px; font-weight:700; }.ai-panel-heading button { border:0; background:none; }.ai-conversation { flex:1; overflow-y:auto; padding:12px; }.ai-conversation p { width:85%; padding:9px 11px; border-radius:10px; font-size:13px; line-height:1.45; background:#f1f3f5; }.ai-conversation p.user { margin-left:auto; background:#fee2e2; }.ai-panel form { display:flex; gap:6px; padding:10px; border-top:1px solid #eee; }.ai-panel input { min-width:0; flex:1; border:1px solid #d8dde5; border-radius:8px; padding:8px; }.ai-panel form button { border:0; border-radius:8px; padding:0 12px; background:#b91c1c; color:white; }
+@media(max-width:760px){.house-detail-columns,.house-order-form{grid-template-columns:1fr}.house-order-form h3,.house-order-form textarea,.house-order-form .payment-note,.house-order-form button,.house-order-page-form .house-requirements-field,.house-order-page-form .house-request-actions{grid-column:1/-1}.house-detail{padding:24px 18px}.ai-panel{width:min(340px,calc(100vw - 32px))}.emergency-ai{right:16px;bottom:16px}}
+
+.buying-house-signup-fields,.public-house-profile-fields { display:grid; gap:12px; }
+.buying-house-signup-fields { padding:14px; border:1px solid #e4e7ec; border-radius:10px; background:#fafbfc; }
+.buying-house-signup-fields textarea,.public-house-profile-fields textarea { width:100%; min-height:82px; padding:10px; border:1px solid #cfd5df; border-radius:8px; font:inherit; resize:vertical; }
+.sample-badge { display:inline-block; padding:5px 10px; border-radius:999px; background:#fff1d6; color:#875a00; font-size:12px; font-weight:700; }
+.house-success-stories,.house-public-contact { margin:18px 0; padding:16px; border-radius:12px; background:#f8f9fb; }
+.house-public-contact { display:flex; flex-wrap:wrap; align-items:center; gap:12px; }.house-public-contact h3 { width:100%; margin:0; }.house-public-contact p { margin:0; }.house-public-contact a { color:#175b45; font-weight:600; }
+.public-house-profile-fields { grid-column:1/-1; margin:14px 0; padding:18px; border:1px solid #e4e7ec; border-radius:12px; }.public-house-profile-fields h3,.public-house-profile-fields p { margin:0; }
+.order-detail { width:min(820px,100%); }.order-detail-facts { display:grid; grid-template-columns:1fr 1fr; gap:12px; }.order-detail-facts div { padding:12px; border-radius:8px; background:#f8f9fb; }.order-detail-facts dt { font-weight:700; }.order-detail-facts dd { margin:5px 0 0; white-space:pre-wrap; }.order-status-history { display:grid; gap:10px; padding-left:22px; }.order-status-history li { padding-left:4px; }.order-status-history span,.order-status-history time { display:block; margin-top:4px; color:#596579; font-size:13px; }
+@media(max-width:760px){.public-house-profile-fields{grid-column:auto}.order-detail-facts{grid-template-columns:1fr}}
+
+.buyer-overview-grid { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:14px; margin:22px 0; }
+.buyer-overview-grid button { display:grid; gap:7px; padding:20px; border:1px solid #e4e7ec; border-radius:12px; background:#fff; color:#202923; text-align:left; cursor:pointer; box-shadow:0 6px 20px rgba(20,35,50,.04); }
+.buyer-overview-grid button:hover { border-color:#175b45; transform:translateY(-1px); }
+.buyer-overview-grid strong { font-size:28px; color:#175b45; }.buyer-overview-grid span { color:#596579; font-size:13px; }
+.overview-latest,.house-managed-order,.order-attachments { margin-top:20px; padding:20px; border:1px solid #e4e7ec; border-radius:14px; background:#fff; }
+.overview-title { display:flex; justify-content:space-between; align-items:center; gap:12px; }.overview-title h3 { margin:0; }
+.notification-row { display:flex; align-items:flex-start; gap:12px; padding:16px 4px; border-bottom:1px solid #edf0f2; }.notification-row:last-child { border-bottom:0; }
+.notification-row>div { flex:1; min-width:0; }.notification-row p { margin:5px 0; color:#596579; line-height:1.45; }.notification-row time,.attachment-row time { color:#7a8491; font-size:12px; }
+.notification-dot { flex:0 0 9px; width:9px; height:9px; margin-top:6px; border-radius:50%; background:#b91c1c; }.notification-dot.read { background:#cbd2d9; }
+.notification-read { opacity:.76; }.overview-shortcuts { display:flex; flex-wrap:wrap; gap:10px; margin-top:20px; }
+.house-managed-order { display:grid; gap:14px; }.house-managed-order>div:first-child p { margin:6px 0; color:#596579; }.house-order-status-form { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); align-items:end; gap:12px; padding-top:14px; border-top:1px solid #edf0f2; }
+.house-order-status-form label,.order-action-form label { display:grid; gap:6px; color:#38434d; font-size:13px; font-weight:600; }.house-order-status-form input,.house-order-status-form select,.order-action-form input,.order-action-form select,.order-action-form textarea { width:100%; min-width:0; padding:10px; border:1px solid #cfd5df; border-radius:8px; background:#fff; font:inherit; }
+.order-action-form { display:grid; gap:12px; margin:14px 0; }.order-action-form textarea { min-height:94px; resize:vertical; }.issue-row { margin-top:12px; padding:14px; border-radius:10px; background:#f8f9fb; }.issue-row p { color:#596579; line-height:1.5; }
+.order-attachments h3 { display:flex; align-items:center; gap:8px; margin-top:0; }.file-upload-control { display:inline-flex; align-items:center; margin:6px 0 12px; padding:10px 14px; border:1px solid #cfd5df; border-radius:8px; color:#175b45; font-weight:600; cursor:pointer; }.file-upload-control input { position:absolute; width:1px; height:1px; overflow:hidden; clip:rect(0,0,0,0); }
+.order-message-list { display:grid; gap:10px; max-height:320px; overflow-y:auto; padding:4px; }.order-message { max-width:85%; padding:12px; border-radius:12px; background:#f1f3f5; }.order-message.own-message { justify-self:end; background:#eaf4ee; }.order-message p { margin:6px 0; white-space:pre-wrap; overflow-wrap:anywhere; }.order-message time { color:#727b87; font-size:11px; }
+.attachment-row { display:grid; grid-template-columns:minmax(0,1fr) auto auto; align-items:center; gap:12px; padding:11px 0; border-top:1px solid #edf0f2; }.attachment-row span { overflow-wrap:anywhere; }.public-review { padding:12px 0; border-top:1px solid #e4e7ec; }.public-review p { line-height:1.5; }.public-review time { color:#7a8491; font-size:12px; }
+.compare-house-option { display:inline-flex; align-items:center; gap:8px; padding:8px 10px; border:1px solid #e4e7ec; border-radius:8px; background:#fff; }
+.mini-milestones { display:flex; flex-wrap:wrap; gap:8px 20px; padding-left:20px; color:#596579; font-size:12px; }.mini-milestones li { padding-left:2px; }
+.order-detail .order-attachments { padding:18px; }.house-order-row { align-items:flex-start; }
+@media(max-width:900px){.buyer-overview-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:600px){.buyer-overview-grid{grid-template-columns:1fr 1fr}.house-order-status-form{grid-template-columns:1fr}.attachment-row{grid-template-columns:1fr auto}.attachment-row time{grid-column:1}.attachment-row button{grid-column:2;grid-row:1/3}.overview-title{align-items:flex-start;flex-direction:column}}
+>>>>>>> Stashed changes
