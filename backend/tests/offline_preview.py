@@ -22,6 +22,7 @@ async def prepare():
     module.users_collection = users
     module.app.state.sessions = Collection()
     module.app.state.factories = Collection(unique=("owner_id", "slug"))
+    module.app.state.fabrics = Collection(unique=(("factory_id", "reference_key"),))
     for email, role in (("supplier@example.com", "textile_supplier"), ("buyer@example.com", "buying_house")):
         await users.insert_one({"full_name": "Local test account", "work_email": email,
             "account_type": role, "organization": "Offline workspace", "email_verified": True,

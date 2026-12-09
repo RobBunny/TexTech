@@ -7,7 +7,9 @@ import { Marketplace, Notice } from "./components/Marketplace";
 import Directory from "./pages/Directory";
 import Storefront from "./pages/Storefront";
 import Supplier from "./pages/Supplier";
+import FabricDetail from "./pages/FabricDetail";
 import "./marketplace.css";
+import "./fabrics.css";
 
 function ScrollToTop() {
   const { pathname } = useLocation();
@@ -31,8 +33,8 @@ function Entry() {
 export default function Router() {
   return <BrowserRouter><AuthProvider><ScrollToTop /><Routes>
     <Route path="/" element={<Entry />} /><Route path="/login" element={<App />} />
-    <Route element={<Marketplace />}><Route path="/factories" element={<Directory />} /><Route path="/factories/:slug" element={<Storefront />} />
-      <Route element={<ProtectedSupplier />}><Route path="/supplier" element={<Supplier />} /><Route path="/supplier/:section" element={<Supplier />} /></Route>
+    <Route element={<Marketplace />}><Route path="/factories" element={<Directory />} /><Route path="/factories/:slug" element={<Storefront />} /><Route path="/factories/:slug/fabrics/:fabricId" element={<FabricDetail />} />
+      <Route element={<ProtectedSupplier />}><Route path="/supplier" element={<Supplier />} /><Route path="/supplier/:section" element={<Supplier />} /><Route path="/supplier/fabrics/:fabricId" element={<Supplier section="fabrics" />} /></Route>
       <Route path="*" element={<main className="page-width"><h1>Page not found</h1><Link to="/factories">Explore factories</Link></main>} />
     </Route>
   </Routes></AuthProvider></BrowserRouter>;

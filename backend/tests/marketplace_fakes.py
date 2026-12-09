@@ -41,7 +41,9 @@ class Cursor:
         self.size = len(documents)
 
     def sort(self, fields):
-        self.documents.sort(key=lambda doc: tuple(str(doc.get(key, "")) for key, _ in fields))
+        # Stable sorts applied from the last key to the first honour each direction.
+        for key, direction in reversed(fields):
+            self.documents.sort(key=lambda doc: str(doc.get(key, "")), reverse=direction == -1)
         return self
 
     def skip(self, number):
@@ -63,9 +65,13 @@ class Collection:
         self.indexes = []
 
     def check(self, document, excluded=None):
-        for field in self.unique:
-            if any(item is not excluded and item.get(field) == document.get(field) for item in self.documents):
-                raise DuplicateKeyError("Duplicate offline value", details={"keyPattern": {field: 1}})
+        # A unique entry is one field name or a tuple of fields (compound index).
+        for fields in self.unique:
+            fields = fields if isinstance(fields, tuple) else (fields,)
+            if any(item is not excluded and all(item.get(field) == document.get(field) for field in fields)
+                   for item in self.documents):
+                raise DuplicateKeyError("Duplicate offline value",
+                                        details={"keyPattern": {field: 1 for field in fields}})
 
     async def create_index(self, keys, **kwargs):
         self.indexes.append((keys, kwargs))

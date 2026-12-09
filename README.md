@@ -2,7 +2,9 @@
 
 React/Vite frontend, FastAPI backend, MongoDB (PyMongo async). This milestone adds
 cookie sessions, one factory profile per supplier, a public directory/storefront,
-and a private supplier workspace. Fabric listings and transactions are deferred.
+a private supplier workspace, and a fabric catalogue (supplier management plus
+public storefront listings and fabric detail pages). Products and transactions are
+deferred.
 
 ## Offline verification (no MongoDB, SMTP or .env loading)
 
@@ -55,6 +57,14 @@ description, country and city; publish in Overview; open the directory/storefron
 reload to check session persistence; unpublish; log out; sign in as buyer and check
 that `/supplier` is denied. Other dashboard sections honestly show later-phase states.
 
+Fabric walkthrough: as supplier, publish your factory, open **Fabrics**, choose
+**Add fabric**, try **Save draft** with empty fields (inline errors), then enter a
+name, reference, category, construction and composition (plus any specifications or
+commercial terms) and choose **Save and publish**. Open the storefront to see the
+card, then the fabric page. Unpublish the factory and reload the fabric page: it
+must be unavailable. Republish, edit the fabric to clear its composition (it returns
+to draft), archive and restore it. Finally sign in as buyer and browse the fabric.
+
 ## Running against a development MongoDB
 
 Use only a separately configured development database. `backend/database.py`
@@ -80,8 +90,13 @@ for implementation verification. Install missing dependencies with
   `/#verify-email=…` and `/#reset-password=…` still work.
 - `/supplier`: supplier-only overview, profile readiness, publish/unpublish.
 - `/supplier/profile`: create/edit your one profile.
-- `/supplier/fabrics`, `/products`, `/connections`, `/quotations`, `/orders`,
-  `/payments` (each under `/supplier`): later-phase placeholders.
+- `/factories/:slug/fabrics/:fabricId`: public fabric detail (gallery, specifications,
+  supplier-provided commercial terms, link back to the factory).
+- `/supplier/fabrics`: your fabric list (search, status filter, paging);
+  `/supplier/fabrics/new` and `/supplier/fabrics/:fabricId`: create/edit form with
+  publish, unpublish, archive and restore.
+- `/products`, `/connections`, `/quotations`, `/orders`, `/payments` (each under
+  `/supplier`): later-phase placeholders.
 
 ## API contracts
 
@@ -101,6 +116,14 @@ messages; validation errors omit submitted input. Auth/supplier responses are
 | PATCH | `/api/supplier/factory/publication` | `{"status":"published"}` or `{"status":"draft"}` |
 | GET | `/api/factories` | Public published directory |
 | GET | `/api/factories/{identifier}` | Published profile by slug or MongoDB ID |
+| POST | `/api/supplier/fabrics` | Supplier with a factory creates a draft fabric |
+| GET | `/api/supplier/fabrics` | Own fabrics; `q`, `status`, `page`, `page_size` (≤50) |
+| GET | `/api/supplier/fabrics/{fabric_id}` | One own fabric, or 404 |
+| PUT | `/api/supplier/fabrics/{fabric_id}` | Full replacement; body includes current `revision` |
+| PATCH | `/api/supplier/fabrics/{fabric_id}/publication` | `{"status":"published"/"draft","revision":n}` |
+| PATCH | `/api/supplier/fabrics/{fabric_id}/archive` | `{"revision":n}`; restore with publication `draft` |
+| GET | `/api/factories/{identifier}/fabrics` | Published fabrics of a published factory; `q`, `category`, `construction`, paging |
+| GET | `/api/fabrics/{fabric_id}` | One published fabric of a published factory, with a factory summary |
 
 Directory query parameters: `q`, `country`, `city`, `specialty`,
 `fabric_category`, `product_category`, `page` (1–10000), `page_size` (1–48,
@@ -120,6 +143,20 @@ Images are references to up to eight HTTPS URLs, not file uploads. The server do
 not fetch these URLs; browsers load the images with no referrer. Certifications and
 commercial terms are supplier-provided claims, not TexTech verification or payment
 processing. Changing a slug changes the public URL; old slugs have no redirect.
+
+Fabric fields are defined in `backend/fabrics.py:FabricData`. Drafts need only a
+name and a reference code (unique per factory, ignoring letter case). Publishing
+also needs category, construction and composition; removing one later returns the
+fabric to draft. Every write carries the `revision` the client last saw and is
+rejected with `409 stale_revision` if the fabric changed since. Fabric errors use
+`{"detail": {"code": …, "message": …}}`; the frontend shows its own wording per
+code. Commercial terms are an optional structured object (`price` with amount,
+ISO currency and unit; `minimum_order`; `lead_time_days`; `samples_available`).
+Omitted values stay `null` and are never displayed or defaulted. Prices are stored
+as exact decimal strings. A fabric is public only when it **and** its factory are
+published; this is checked on every public read, so unpublishing a factory hides
+its fabrics without changing them. Fabric detail links use fabric IDs, so an old
+factory slug in a fabric link redirects to the current one.
 
 ## Sessions, permissions and deployment
 
@@ -165,6 +202,12 @@ New collections/indexes:
   `one_factory_per_supplier`, `unique_factory_slug`. Separate compound indexes
   for `(status, name/country/city/specialties/fabric_categories/product_categories, _id)`;
   separate array indexes avoid MongoDB parallel-array compound-index errors.
+- `fabrics`: ObjectId, `factory_id`, `owner_id` (both set by the server),
+  `reference_key` (upper-cased reference, internal), fabric fields, `commercial`,
+  draft/published/archived status, revision, timestamps. Indexes
+  `unique_fabric_reference` (unique `factory_id`+`reference_key`),
+  `supplier_fabrics` (`owner_id`, `updated_at`), `public_factory_fabrics`
+  (`factory_id`, `status`, `name`, `_id`).
 - Existing users and verification/reset indexes are preserved.
 
 Indexes are declared at startup, not migrated by a separate command. Tests check
@@ -174,8 +217,8 @@ will need normalized search fields or a search service as directory scale grows.
 
 ## Deliberately deferred
 
-Media uploads, fabric/product listings, garment cutouts, buyer connections,
-quotations, orders, payment processing, analytics, real factory verification,
+Media uploads, product listings, garment cutouts/previews, price tiers and payment
+terms (Phase 6), a cross-factory fabric search, buyer connections, quotations, orders, payment processing, analytics, real factory verification,
 administrator management screens, email resend UI, and login rate limiting.
 There are no seeded businesses or fabricated activity metrics in the application.
 

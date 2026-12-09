@@ -10,9 +10,10 @@ from pydantic import BaseModel, EmailStr, Field, TypeAdapter, ValidationError
 from pwdlib import PasswordHash
 from pymongo.errors import ConnectionFailure, DuplicateKeyError, OperationFailure
 
-from database import client, users_collection, sessions_collection, factories_collection
+from database import client, users_collection, sessions_collection, factories_collection, fabrics_collection
 from sessions import router as session_router, establish, settings
 from factories import router as factory_router, create_indexes
+from fabrics import router as fabric_router, create_indexes as create_fabric_indexes
 from email_delivery import EmailDeliveryError, EmailSubmissionUncertain, SMTPEmailSender, _log_failure
 from email_verification import create_token_fields, verify_email, TOKEN_PATTERN
 from password_reset import issue_password_reset, reset_password, TOKEN_INDEX_NAME as RESET_TOKEN_INDEX_NAME
@@ -48,6 +49,7 @@ async def lifespan(app: FastAPI):
             raise RuntimeError("Password reset token uniqueness index initialization failed; API startup aborted") from None
         try:
             await create_indexes(sessions_collection, factories_collection)
+            await create_fabric_indexes(fabrics_collection)
         except Exception:
             raise RuntimeError("Marketplace index initialization failed; API startup aborted") from None
         yield
@@ -58,6 +60,7 @@ async def lifespan(app: FastAPI):
 app = FastAPI(title="TexTech API", lifespan=lifespan)
 app.state.sessions = sessions_collection
 app.state.factories = factories_collection
+app.state.fabrics = fabrics_collection
 
 
 async def get_session_user(user_id):
@@ -67,6 +70,7 @@ async def get_session_user(user_id):
 app.state.get_user = get_session_user
 app.include_router(session_router)
 app.include_router(factory_router)
+app.include_router(fabric_router)
 
 
 @app.exception_handler(RequestValidationError)

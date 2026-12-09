@@ -5,6 +5,7 @@ import { api } from "../api";
 import { useAuth } from "../auth-context";
 import { useResource } from "../useResource";
 import { Empty, Notice } from "../components/Marketplace";
+import SupplierFabrics from "./SupplierFabrics";
 
 const sections = [["", "Overview", LayoutDashboard], ["profile", "Factory profile", Settings], ["fabrics", "Fabrics", Layers3], ["products", "Products", Package], ["connections", "Buyer Connections", Users], ["quotations", "Quotations", FileText], ["orders", "Orders", ShoppingBag], ["payments", "Payments", CreditCard]];
 const tags = ["specialties", "fabric_categories", "product_categories", "certifications"];
@@ -45,8 +46,10 @@ function ProfileEditor({ factory, onSaved }) {
     </label>)}<div className="wide">{error && <Notice error>{error}</Notice>}{saved && <Notice>Profile saved.</Notice>}<button className="button" disabled={busy}>{busy ? "Saving…" : factory ? "Save profile" : "Create draft profile"}</button></div></form>
   </section>;
 }
-export default function Supplier() {
-  const { section = "" } = useParams();
+// Fabric sub-pages pass a fixed section because their URL has extra segments.
+export default function Supplier({ section: fixedSection }) {
+  const params = useParams();
+  const section = fixedSection ?? params.section ?? "";
   const { user } = useAuth();
   const { data: factory, setData: setFactory, loading, error, reload } = useResource("/api/supplier/factory", 404);
   const [actionError, setActionError] = useState("");
@@ -59,12 +62,12 @@ export default function Supplier() {
   }
   const title = sections.find(([key]) => key === section)?.[1];
   const completed = factory ? [factory.name, factory.short_description, factory.introduction, factory.country, factory.city, factory.specialties.length, factory.capabilities, factory.images.length, factory.public_email || factory.public_phone || factory.contact_preferences].filter(Boolean).length : 0;
-  return <main className="supplier-layout"><aside className="supplier-nav"><div className="supplier-identity"><Building2 size={30} /><strong>{factory?.name || user.organization}</strong><span>Supplier workspace</span></div><nav aria-label="Supplier navigation">{sections.map(([key, label, Icon]) => <NavLink end key={key} to={`/supplier${key ? `/${key}` : ""}`}><Icon size={18} />{label}{key && key !== "profile" && <small>Later</small>}</NavLink>)}</nav></aside>
-    <div className="supplier-content"><div className="section-heading"><div><p className="eyebrow">YOUR FACTORY WORKSPACE</p><h1>{title || "Page not found"}</h1></div>{factory && <span className={`status-pill ${factory.status}`}>{factory.status === "published" ? "Published" : "Draft"}</span>}</div>
-      {loading ? <Notice>Loading your factory…</Notice> : error ? <Notice error>{error} <button className="text-link" onClick={reload}>Try again</button></Notice> : !title ? <Empty title="Page not found"><Link to="/supplier">Return to overview</Link></Empty> : section === "profile" ? <ProfileEditor factory={factory} onSaved={setFactory} /> : section ? <Empty title={`${title} are coming in a later phase`}><p>This space will support your factory as the marketplace grows. There is no activity to display yet.</p><Link className="button secondary" to="/supplier">Back to overview</Link></Empty> : <>
+  return <main className="supplier-layout"><aside className="supplier-nav"><div className="supplier-identity"><Building2 size={30} /><strong>{factory?.name || user.organization}</strong><span>Supplier workspace</span></div><nav aria-label="Supplier navigation">{sections.map(([key, label, Icon]) => <NavLink end={!key || key === "profile"} key={key} to={`/supplier${key ? `/${key}` : ""}`}><Icon size={18} />{label}{key && !["profile", "fabrics"].includes(key) && <small>Later</small>}</NavLink>)}</nav></aside>
+    <div className="supplier-content"><div className="section-heading"><div><p className="eyebrow">YOUR FACTORY WORKSPACE</p><h1>{title || "Page not found"}</h1></div>{factory && section !== "fabrics" && <span className={`status-pill ${factory.status}`}>{factory.status === "published" ? "Published" : "Draft"}</span>}</div>
+      {loading ? <Notice>Loading your factory…</Notice> : error ? <Notice error>{error} <button className="text-link" onClick={reload}>Try again</button></Notice> : !title ? <Empty title="Page not found"><Link to="/supplier">Return to overview</Link></Empty> : section === "profile" ? <ProfileEditor factory={factory} onSaved={setFactory} /> : section === "fabrics" ? <SupplierFabrics factory={factory} /> : section ? <Empty title={`${title} are coming in a later phase`}><p>This space will support your factory as the marketplace grows. There is no activity to display yet.</p><Link className="button secondary" to="/supplier">Back to overview</Link></Empty> : <>
         <section className="workspace-welcome"><div><p className="eyebrow">BUILD YOUR PRESENCE</p><h2>{factory ? `Welcome to ${factory.name}` : "Your factory’s next chapter starts here."}</h2><p>{factory ? "Keep your profile current so buyers can understand your expertise." : "Introduce your company, share your capabilities and get discovered by buyers on TexTech."}</p><Link className="button" to="/supplier/profile">{factory ? "Edit factory profile" : "Create factory profile"}</Link></div><Building2 size={100} strokeWidth={1} /></section>
         {factory && <div className="overview-grid"><section className="panel"><h2>Profile readiness</h2><p>{completed} of 9 recommended profile details added</p><progress value={completed} max={9} aria-label="Recommended profile details completed" /><p className="muted">Name, summary, introduction, country, city, specialties, capabilities, an image and contact preferences. This is profile completeness, not business verification.</p></section><section className="panel"><h2>Directory visibility</h2><p>{factory.status === "published" ? "Your factory is visible in the public directory." : "Your draft is private. Publish when you are ready to be discovered."}</p><p className="muted">Publishing requires a short description, country and city.</p>{actionError && <Notice error>{actionError}</Notice>}<div className="button-row"><button className="button" disabled={busy} onClick={publication}>{busy ? "Updating…" : factory.status === "published" ? "Unpublish profile" : "Publish profile"}</button>{factory.status === "published" && <Link className="button secondary" to={`/factories/${factory.slug}`}>View storefront</Link>}</div></section></div>}
-        <section className="panel"><h2>Next: your fabric catalogue</h2><p>Fabric management, products, connections, quotations, orders and payments will be added in later phases. Start with an accurate factory profile.</p></section>
+        <section className="panel"><h2>Your fabric catalogue</h2><p>{factory ? "Add fabric listings with specifications, colours, images and optional commercial terms. Published fabrics appear on your storefront while your factory profile is published." : "Create your factory profile first, then add the fabrics you offer."}</p>{factory && <Link className="button secondary" to="/supplier/fabrics">Manage fabrics</Link>}<p className="muted">Products, buyer connections, quotations, orders and payments will be added in later phases.</p></section>
       </>}
     </div>
   </main>;

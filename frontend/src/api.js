@@ -8,7 +8,16 @@ const messages = {
   503: "The service is temporarily unavailable. Please try again."
 };
 
-export async function api(path, { method = "GET", body, signal } = {}) {
+// Only a short, known-format code is read from an error body; the server's
+// own wording is never shown. Callers map codes/statuses to their own text.
+async function errorCode(response) {
+  try {
+    const code = (await response.json())?.detail?.code;
+    return typeof code === "string" && /^[a-z_]{1,40}$/.test(code) ? code : undefined;
+  } catch { return undefined; }
+}
+
+export async function api(path, { method = "GET", body, signal, errors } = {}) {
   let response;
   try {
     response = await fetch(`${API_BASE}${path}`, {
@@ -21,8 +30,11 @@ export async function api(path, { method = "GET", body, signal } = {}) {
     throw new Error("Unable to reach TexTech. Please check your connection and try again.");
   }
   if (!response.ok) {
-    const error = new Error(messages[response.status] || "The request could not be completed. Please try again.");
+    const code = await errorCode(response);
+    const error = new Error(errors?.[code] || errors?.[response.status] || messages[response.status]
+      || "The request could not be completed. Please try again.");
     error.status = response.status;
+    error.code = code;
     if (response.status === 401) globalThis.window?.dispatchEvent(new Event("textech:session-expired"));
     throw error;
   }
