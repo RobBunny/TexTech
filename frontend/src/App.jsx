@@ -11,10 +11,10 @@ import {
   UserRound
 } from "lucide-react";
 import "./App.css";
+import { Link, useNavigate } from "react-router-dom";
+import { useAuth } from "./auth-context";
+import { API_BASE } from "./api";
 
-const API_BASE = (
-  import.meta.env.VITE_API_URL || "http://127.0.0.1:8000"
-).replace(/\/$/, "");
 
 const ACCOUNT_TYPES = [
   { value: "foreign_buyer", label: "Foreign buyer / brands" },
@@ -92,6 +92,8 @@ function clearResetFragment() {
 const RESET_REQUEST_NOTICE = "If an account exists for this email, a password-reset link may arrive. Check your inbox and spam folder.";
 
 function App() {
+  const navigate = useNavigate();
+  const { setUser } = useAuth();
   const [isSignup, setIsSignup] = useState(false);
   const [isForgotPassword, setIsForgotPassword] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
@@ -287,6 +289,7 @@ function App() {
   async function submitRequest(path, payload, fallback, signal) {
     const response = await fetch(`${API_BASE}${path}`, {
       method: "POST",
+      credentials: "include",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(payload),
       signal
@@ -404,6 +407,8 @@ function App() {
         setMessage(`Welcome back, ${data.full_name}.`);
         setMessageType("success");
         setFormData((current) => ({ ...current, password: "" }));
+        setUser(data);
+        navigate(data.account_type === "textile_supplier" ? "/supplier" : "/factories", { replace: true });
       }
     } catch (error) {
       if (!stillCurrent()) return;
@@ -441,6 +446,7 @@ function App() {
   function switchPage(showSignup) {
     leaveVerification();
     setIsSignup(showSignup);
+    if (showSignup && accountType === "admin_authority") setAccountType("foreign_buyer");
     setIsForgotPassword(false);
     setMessage("");
     setMessageType("");
@@ -486,6 +492,7 @@ function App() {
       )}
 
       <main className="auth-main">
+        <Link className="auth-directory-link" to="/factories">Explore the factory directory</Link>
         {isSignup && (
           <header className="signup-brand">
             <Brand />
@@ -600,7 +607,7 @@ function App() {
                   value={accountType}
                   onChange={(event) => { cancelPending(); setAccountType(event.target.value); }}
                 >
-                  {ACCOUNT_TYPES.map((type) => (
+                  {ACCOUNT_TYPES.filter(type => type.value !== "admin_authority").map((type) => (
                     <option key={type.value} value={type.value}>
                       {type.label}
                     </option>

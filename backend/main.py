@@ -2,13 +2,17 @@
 from contextlib import asynccontextmanager
 from typing import Literal
 
-from fastapi import BackgroundTasks, FastAPI, HTTPException, Request
+from fastapi import BackgroundTasks, FastAPI, HTTPException, Request, Response
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import JSONResponse
+from fastapi.exceptions import RequestValidationError
 from pydantic import BaseModel, EmailStr, Field, TypeAdapter, ValidationError
 from pwdlib import PasswordHash
 from pymongo.errors import ConnectionFailure, DuplicateKeyError, OperationFailure
 
-from database import client, users_collection
+from database import client, users_collection, sessions_collection, factories_collection
+from sessions import router as session_router, establish, settings
+from factories import router as factory_router, create_indexes
 from email_delivery import EmailDeliveryError, EmailSubmissionUncertain, SMTPEmailSender, _log_failure
 from email_verification import create_token_fields, verify_email, TOKEN_PATTERN
 from password_reset import issue_password_reset, reset_password, TOKEN_INDEX_NAME as RESET_TOKEN_INDEX_NAME
@@ -42,19 +46,56 @@ async def lifespan(app: FastAPI):
             )
         except Exception:
             raise RuntimeError("Password reset token uniqueness index initialization failed; API startup aborted") from None
+        try:
+            await create_indexes(sessions_collection, factories_collection)
+        except Exception:
+            raise RuntimeError("Marketplace index initialization failed; API startup aborted") from None
         yield
     finally:
         await client.close()
 
 
 app = FastAPI(title="TexTech API", lifespan=lifespan)
+app.state.sessions = sessions_collection
+app.state.factories = factories_collection
+
+
+async def get_session_user(user_id):
+    return await users_collection.find_one({"_id": user_id})
+
+
+app.state.get_user = get_session_user
+app.include_router(session_router)
+app.include_router(factory_router)
+
+
+@app.exception_handler(RequestValidationError)
+async def safe_validation_error(request: Request, error: RequestValidationError):
+    # Pydantic errors can contain the original password or other submitted input.
+    return JSONResponse({"detail": [{"loc": item["loc"], "msg": item["msg"], "type": item["type"]}
+                                    for item in error.errors()]}, status_code=422)
+
+
+@app.middleware("http")
+async def browser_security(request: Request, call_next):
+    # Browsers always supply Origin for our JSON writes. Reject missing origins too,
+    # preventing cross-site form/login CSRF even before a cookie exists.
+    if request.method not in ("GET", "HEAD", "OPTIONS"):
+        if request.headers.get("origin") not in settings()[1]:
+            return JSONResponse({"detail": "Untrusted request origin"}, status_code=403)
+    try:
+        response = await call_next(request)
+    except (ConnectionFailure, OperationFailure):
+        return JSONResponse({"detail": "Service temporarily unavailable"}, status_code=503)
+    if request.url.path.startswith(("/api/auth", "/api/supplier")):
+        response.headers["Cache-Control"] = "no-store"
+    response.headers["X-Content-Type-Options"] = "nosniff"
+    response.headers["Referrer-Policy"] = "no-referrer"
+    return response
 
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=[
-        "http://localhost:5173",
-        "http://127.0.0.1:5173",
-    ],
+    allow_origins=settings()[1],
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],
@@ -69,7 +110,6 @@ class SignupData(BaseModel):
         "foreign_buyer",
         "buying_house",
         "textile_supplier",
-        "admin_authority",
     ]
     organization: str = Field(min_length=2, max_length=150)
     password: str = Field(min_length=8, max_length=128)
@@ -192,7 +232,7 @@ async def verify_email_endpoint(request: Request):
 
 
 @app.post("/api/auth/login")
-async def login(data: LoginData):
+async def login(data: LoginData, request: Request, response: Response):
     email = str(data.work_email).lower()
     try:
         user = await users_collection.find_one({"work_email": email})
@@ -212,6 +252,7 @@ async def login(data: LoginData):
     if user.get("email_verified") is not True:
         raise HTTPException(status_code=403, detail="Email verification required before login")
 
+    await establish(request, response, user)
     return {
         "user_id": str(user["_id"]),
         "full_name": user["full_name"],

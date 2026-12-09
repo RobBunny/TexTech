@@ -16,6 +16,9 @@ def load_main():
     database = ModuleType("database")
     database.client = SimpleNamespace(admin=SimpleNamespace(command=AsyncMock()), close=AsyncMock())
     database.users_collection = SimpleNamespace(create_index=AsyncMock(), insert_one=AsyncMock(), find_one=AsyncMock())
+    database.sessions_collection = SimpleNamespace(create_index=AsyncMock(), insert_one=AsyncMock(),
+        find_one=AsyncMock(return_value=None), delete_one=AsyncMock())
+    database.factories_collection = SimpleNamespace(create_index=AsyncMock())
     spec = importlib.util.spec_from_file_location("offline_signup_main", Path(__file__).parents[1] / "main.py")
     module = importlib.util.module_from_spec(spec)
     with patch.dict(sys.modules, {"database": database}):

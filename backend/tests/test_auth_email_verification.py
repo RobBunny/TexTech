@@ -29,7 +29,7 @@ async def request(app, path, payload=None, *, method="POST", raw=None):
 
     scope = {"type": "http", "asgi": {"version": "3.0"}, "http_version": "1.1",
              "method": method, "scheme": "http", "path": path, "raw_path": path.encode(),
-             "query_string": b"", "root_path": "", "headers": [(b"content-type", b"application/json")],
+             "query_string": b"", "root_path": "", "headers": [(b"content-type", b"application/json"), (b"origin", b"http://localhost:5173")],
              "client": ("127.0.0.1", 1), "server": ("offline", 80)}
     await app(scope, receive, send)
     status = next(e["status"] for e in events if e["type"] == "http.response.start")
