@@ -8,7 +8,9 @@ from pydantic import BaseModel, EmailStr, Field, TypeAdapter, ValidationError
 from pwdlib import PasswordHash
 from pymongo.errors import ConnectionFailure, DuplicateKeyError, OperationFailure
 
-from database import client, users_collection
+from database import buying_houses_collection, client, factories_collection, users_collection
+from buying_house_catalog import seed_demo_buying_houses
+from factory_catalog import seed_demo_factories
 from email_delivery import EmailDeliveryError, EmailSubmissionUncertain, SMTPEmailSender, _log_failure
 from email_verification import create_token_fields, verify_email, TOKEN_PATTERN
 from password_reset import issue_password_reset, reset_password, TOKEN_INDEX_NAME as RESET_TOKEN_INDEX_NAME
@@ -24,6 +26,16 @@ async def lifespan(app: FastAPI):
     try:
         await client.admin.command("ping")
         await users_collection.create_index("work_email", unique=True)
+        # Older local databases may still have a unique phone index even though
+        # accounts authenticate by email and phone numbers are not account IDs.
+        for index_name, index in (await users_collection.index_information()).items():
+            if index.get("unique") and dict(index.get("key", {})) == {"phone": 1}:
+                await users_collection.drop_index(index_name)
+        await users_collection.create_index("phone")
+        await buying_houses_collection.create_index("id", unique=True)
+        await factories_collection.create_index("id", unique=True)
+        await seed_demo_buying_houses(buying_houses_collection)
+        await seed_demo_factories(factories_collection)
         try:
             await users_collection.create_index(
                 "email_verification_token_hash",
@@ -95,6 +107,28 @@ async def home():
 async def health():
     await client.admin.command("ping")
     return {"status": "ok", "database": "connected"}
+
+
+@app.get("/api/buying-houses")
+async def list_buying_houses():
+    try:
+        cursor = buying_houses_collection.find({}, {"_id": 0}).sort(
+            [("sort_order", 1), ("name", 1)]
+        )
+        return await cursor.to_list(length=250)
+    except (ConnectionFailure, OperationFailure):
+        raise HTTPException(status_code=503, detail="Buying house directory temporarily unavailable") from None
+
+
+@app.get("/api/factories")
+async def list_factories():
+    try:
+        cursor = factories_collection.find({}, {"_id": 0}).sort(
+            [("sort_order", 1), ("name", 1)]
+        )
+        return await cursor.to_list(length=250)
+    except (ConnectionFailure, OperationFailure):
+        raise HTTPException(status_code=503, detail="Factory directory temporarily unavailable") from None
 
 
 @app.post("/api/auth/register", status_code=201)

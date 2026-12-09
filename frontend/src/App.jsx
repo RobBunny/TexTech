@@ -10,6 +10,7 @@ import {
   Phone,
   UserRound
 } from "lucide-react";
+import BuyingHouseExperience from "./BuyingHouseExperience";
 import "./App.css";
 
 const API_BASE = (
@@ -92,6 +93,8 @@ function clearResetFragment() {
 const RESET_REQUEST_NOTICE = "If an account exists for this email, a password-reset link may arrive. Check your inbox and spam folder.";
 
 function App() {
+  const [showBuyingHouseDemo, setShowBuyingHouseDemo] = useState(false);
+  const [authenticatedUser, setAuthenticatedUser] = useState(null);
   const [isSignup, setIsSignup] = useState(false);
   const [isForgotPassword, setIsForgotPassword] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
@@ -398,11 +401,16 @@ function App() {
         );
 
         if (!stillCurrent()) return;
-        if (typeof data.full_name !== "string" || !data.user_id) {
+        if (typeof data.full_name !== "string" || !data.user_id || data.account_type !== accountType || typeof data.organization !== "string") {
           throw new Error("Login confirmation missing");
         }
-        setMessage(`Welcome back, ${data.full_name}.`);
-        setMessageType("success");
+        if (data.account_type === "foreign_buyer" || data.account_type === "buying_house") {
+          setAuthenticatedUser(data);
+          setShowBuyingHouseDemo(true);
+        } else {
+          setMessage(`Welcome back, ${data.full_name}.`);
+          setMessageType("success");
+        }
         setFormData((current) => ({ ...current, password: "" }));
       }
     } catch (error) {
@@ -462,6 +470,19 @@ function App() {
     setIsForgotPassword(true);
     setMessage("");
     setMessageType("");
+  }
+
+  if (showBuyingHouseDemo) {
+    return <BuyingHouseExperience
+      apiBase={API_BASE}
+      user={authenticatedUser}
+      onExit={() => {
+        setShowBuyingHouseDemo(false);
+        setAuthenticatedUser(null);
+        setMessage("");
+        setMessageType("");
+      }}
+    />;
   }
 
   return (

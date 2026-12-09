@@ -17,3 +17,5 @@ client = AsyncMongoClient(MONGODB_URI)
 db = client[DATABASE_NAME]
 
 users_collection = db["users"]
+buying_houses_collection = db["buying_houses"]
+factories_collection = db["factories"]
