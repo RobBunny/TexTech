@@ -1,7 +1,10 @@
 import { useEffect, useId, useMemo, useState } from "react";
+import { api } from "./api";
+import { useResource } from "./useResource";
+import { CONSTRUCTIONS, formatGsm, formatMinimumOrder, formatPrice, formatWidth, PUBLIC_FABRIC_ERRORS } from "./fabrics";
 import {
   ArrowLeft, ArrowRight, ArrowUpRight, BadgeCheck, Banknote,
-  Check, ChevronDown, CircleDollarSign, Globe2, MapPin, Search, ShoppingBag,
+  Check, CircleDollarSign, Globe2, MapPin, Search, ShoppingBag,
   ShieldCheck, Sparkles, Star, Users, X
 } from "lucide-react";
 import "./BuyingHouseExperience.css";
@@ -71,19 +74,8 @@ function GarmentCutout({ garment, fabric, mini = false }) {
 
 
 
-const fabrics = [
-  { name: "Wool blend", tone: "#9a8064", type: "Warm layers", seasons: ["Winter"], popularity: "Best seller", garments: ["Sweater", "Coat", "Suit", "Hoodie"], image: "https://www.fabrichouse.com/media/91/f8/ff/1744042649/F000033588_IMG1.JPG.JPG" },
-  { name: "Denim", tone: "#547590", type: "Twill & denim", seasons: ["Winter", "All season"], popularity: "Popular", garments: ["Pants", "Jacket", "Shirt", "Skirt"], image: "https://images.unsplash.com/photo-1631112230741-446762ee05ac?auto=format&fit=crop&w=900&q=85" },
-  { name: "Gabardine", tone: "#b7a47e", type: "Woven", seasons: ["Winter", "Rainy", "All season"], popularity: "Best seller", garments: ["Trench coat", "Pants", "Suit", "Skirt"], image: "https://www.albertoferre.com/wp-content/uploads/2025/03/Sarga-Gabardina.png" },
-  { name: "Faux leather", tone: "#393a36", type: "Outerwear", seasons: ["Winter", "Rainy"], popularity: "Popular", garments: ["Jacket", "Pants", "Skirt", "Vest"] , image: "https://fabricworld.com/cdn/shop/files/V166.jpg?v=1739925513" },
-  { name: "Cotton jersey", tone: "#d2cbbb", type: "Knit", seasons: ["Summer", "All season"], popularity: "Best seller", garments: ["T-shirt", "Polo", "Dress", "Hoodie"], image: "https://prinfab.com/media/material_images/main_image/cotton_plain_unprinted.1571323132.jpg" },
-  { name: "Linen blend", tone: "#c8b896", type: "Woven", seasons: ["Summer"], popularity: "Popular", garments: ["Shirt", "Pants", "Dress", "Blazer"], image: "https://www.sewingchanelstyle.com/uploads/6/1/3/4/61347429/sewing-chanel-linnen-fabric_orig.jpg" },
-  { name: "French terry", tone: "#8c9690", type: "Knit", seasons: ["Winter", "All season"], popularity: "Popular", garments: ["Sweatshirt", "Jogger", "Hoodie", "Shorts"], image: "https://denfabrics.com.ua/cdn/shop/files/milkloop390_9c4c75b8-d2af-4a0d-a91f-bac11c00b989.jpg?v=1726247323&width=533" },
-  { name: "Recycled nylon", tone: "#687968", type: "Outerwear", seasons: ["Rainy", "All season"], popularity: "Best seller", garments: ["Windbreaker", "Jacket", "Vest", "Pants"], image: "https://basik.fr/cdn/shop/files/PARAPACK_BLANC_4.png?v=1746876666&width=1445" }
-];
-
-const weathers = ["All seasons", "Winter", "Summer", "Rainy"];
-const fabricTypes = ["All types", "Knit", "Woven", "Outerwear", "Twill & denim", "Warm layers"];
+const garmentOptions = ["Shirt", "T-shirt", "Pants", "Jacket", "Dress"];
+const FACTORY_ERRORS = { 404: "This factory is not available. It may be missing or unpublished." };
 const textileSlides = [
   ["photo-1551232864-3f0890e580d9", "Everyday essentials", "Cotton jersey"],
   ["photo-1542272604-787c3835535d", "Denim, reimagined", "Washed indigo"],
@@ -111,16 +103,18 @@ function BuyingHouseExperience({ onExit, apiBase, user }) {
   const selectionStorageKey = `textech-demo-buying-house:${user?.user_id || "guest"}`;
   const [view, setView] = useState("directory");
   const [buyingHouses, setBuyingHouses] = useState([]);
-  const [factories, setFactories] = useState([]);
-  const [directoryLoading, setDirectoryLoading] = useState(true);
-  const [directoryError, setDirectoryError] = useState("");
+  const [buyingHousesLoading, setBuyingHousesLoading] = useState(true);
+  const [buyingHousesError, setBuyingHousesError] = useState("");
+  const [additionalFactories, setAdditionalFactories] = useState([]);
+  const [factoriesLoadingMore, setFactoriesLoadingMore] = useState(false);
+  const [fabricsLoadingMore, setFabricsLoadingMore] = useState(false);
   const [selectedHouseId, setSelectedHouseId] = useState(() => localStorage.getItem(selectionStorageKey) || "");
   const [activeHouseId, setActiveHouseId] = useState("");
   const [activeFactoryId, setActiveFactoryId] = useState("");
   const [query, setQuery] = useState("");
-  const [weather, setWeather] = useState("All seasons");
-  const [fabricType, setFabricType] = useState("All types");
-  const [discovery, setDiscovery] = useState("All fabrics");
+  const [fabricQuery, setFabricQuery] = useState("");
+  const [fabricCategory, setFabricCategory] = useState("");
+  const [fabricConstruction, setFabricConstruction] = useState("");
   const [selectedFabric, setSelectedFabric] = useState(null);
   const [selectedGarment, setSelectedGarment] = useState("");
   const [cartItems, setCartItems] = useState([]);
@@ -128,25 +122,30 @@ function BuyingHouseExperience({ onExit, apiBase, user }) {
   const [currency, setCurrency] = useState("USD");
   const [notice, setNotice] = useState("");
 
+  const factoryParams = new URLSearchParams({ page: 1, page_size: 48 });
+  const factoryResource = useResource(`/api/factories?${factoryParams}`, null, FACTORY_ERRORS);
+  const factoryPage = factoryResource.data;
+  // Real factories are keyed by their database id; later pages may repeat a record if data changes between requests.
+  const factories = [...(factoryPage?.items || []), ...additionalFactories]
+    .filter((factory, index, list) => list.findIndex((item) => item.id === factory.id) === index);
+  const factoryTotal = factoryPage?.total || 0;
+  const directoryLoading = buyingHousesLoading;
+  const directoryError = buyingHousesError;
+
   useEffect(() => {
     const controller = new AbortController();
-    Promise.all([
-      fetch(`${apiBase}/api/buying-houses`, { signal: controller.signal }),
-      // Fictional sample factories only; real ones come from /api/factories later.
-      fetch(`${apiBase}/api/demo/factories`, { signal: controller.signal }),
-    ])
-      .then(async ([houseResponse, factoryResponse]) => {
-        if (!houseResponse.ok || !factoryResponse.ok) throw new Error("Company directories unavailable");
-        const [houses, factoryProfiles] = await Promise.all([houseResponse.json(), factoryResponse.json()]);
-        if (!Array.isArray(houses) || !Array.isArray(factoryProfiles)) throw new Error("Invalid company directory response");
+    fetch(`${apiBase}/api/buying-houses`, { signal: controller.signal, credentials: "include" })
+      .then(async (houseResponse) => {
+        if (!houseResponse.ok) throw new Error("Buying house directory unavailable");
+        const houses = await houseResponse.json();
+        if (!Array.isArray(houses)) throw new Error("Invalid buying house response");
         setBuyingHouses(houses);
-        setFactories(factoryProfiles);
       })
       .catch((error) => {
-        if (error.name !== "AbortError") setDirectoryError("Company profiles could not be loaded. Check that the backend is running, then refresh.");
+        if (error.name !== "AbortError") setBuyingHousesError("Buying house profiles could not be loaded. Check that the backend is running, then refresh.");
       })
       .finally(() => {
-        if (!controller.signal.aborted) setDirectoryLoading(false);
+        if (!controller.signal.aborted) setBuyingHousesLoading(false);
       });
     return () => controller.abort();
   }, [apiBase]);
@@ -158,28 +157,57 @@ function BuyingHouseExperience({ onExit, apiBase, user }) {
     return identifiers.some((identifier) => identifier.toLowerCase().replace(/[^a-z0-9]/g, "") === normalizedOrganization);
   });
   const accountHouse = isBuyingHouseAccount && buyingHouses.length
-    ? (matchedHouse || { ...buyingHouses[0], id: `account-${user.user_id}`, name: user.organization, short: user.organization, factories: factories.map((factory) => factory.id), is_sample_network: true })
+    ? (matchedHouse || { ...buyingHouses[0], id: `account-${user.user_id}`, name: user.organization, short: user.organization, factories: [], is_sample_network: true })
     : null;
   const selectedHouse = buyingHouses.find((house) => house.id === selectedHouseId);
   const activeHouse = activeHouseId === accountHouse?.id ? accountHouse : buyingHouses.find((house) => house.id === activeHouseId);
   const isOwnHouseProfile = !isBuyingHouseAccount || activeHouse?.id === accountHouse?.id;
   const activeFactory = factories.find((factory) => factory.id === activeFactoryId);
 
+  const fabricParams = new URLSearchParams({ page: 1, page_size: 48 });
+  if (fabricQuery.trim()) fabricParams.set("q", fabricQuery.trim());
+  if (fabricCategory) fabricParams.set("category", fabricCategory);
+  if (fabricConstruction) fabricParams.set("construction", fabricConstruction);
+  const factoryFabricsPath = activeFactory?.slug && ["factories", "factory"].includes(view)
+    ? `/api/factories/${encodeURIComponent(activeFactory.slug)}/fabrics?${fabricParams}`
+    : null;
+  const fabricsResource = useResource(factoryFabricsPath, null, FACTORY_ERRORS);
+  const fabricItems = fabricsResource.data?.items || [];
+  const fabricTotal = fabricsResource.data?.total || 0;
+  const selectedFabricResource = useResource(selectedFabric?.id ? `/api/fabrics/${encodeURIComponent(selectedFabric.id)}` : null, null, PUBLIC_FABRIC_ERRORS);
+  const fabricDetails = selectedFabricResource.error ? null : selectedFabricResource.data || selectedFabric;
+
+  const factoryProfileResource = useResource(view === "factory-profile" && activeFactory?.slug
+    ? `/api/factories/${encodeURIComponent(activeFactory.slug)}` : null, null, FACTORY_ERRORS);
+  const factoryProfile = factoryProfileResource.error || factoryProfileResource.loading
+    ? null : factoryProfileResource.data || activeFactory;
+
   const shownHouses = useMemo(() => buyingHouses.filter((house) =>
     (!isBuyingHouseAccount || house.id !== accountHouse?.id) &&
     `${house.name} ${house.specialty} ${house.location}`.toLowerCase().includes(query.toLowerCase())
   ), [buyingHouses, query, isBuyingHouseAccount, accountHouse?.id]);
-  const shownFactories = useMemo(() => {
-    const partnerIds = activeHouse?.factories || factories.map((factory) => factory.id);
-    return factories.filter((factory) => partnerIds.includes(factory.id));
-  }, [activeHouse, factories]);
-  const shownFabrics = useMemo(() => fabrics.filter((fabric) => {
-    const matchesWeather = weather === "All seasons" || fabric.seasons.includes(weather);
-    const matchesType = fabricType === "All types" || fabric.type === fabricType;
-    const matchesDiscovery = discovery === "All fabrics" || fabric.popularity === discovery;
-    const matchesFactory = !activeFactory || activeFactory.fabrics.includes(fabric.name);
-    return matchesWeather && matchesType && matchesDiscovery && matchesFactory;
-  }), [weather, fabricType, discovery, activeFactory]);
+  const shownFactories = factories;
+  const shownFabrics = fabricItems.map((fabric) => ({
+    ...fabric,
+    image: fabric.images?.[0] || FALLBACK_IMAGE,
+    type: [fabric.construction, fabric.category].filter(Boolean).join(" · "),
+    garments: garmentOptions,
+  }));
+  // Fabric categories are free text set per fabric, so build the filter from the fabrics themselves
+  // (a factory's fabric_categories summary may use different words).
+  const fabricCategoryOptions = [...new Set([...fabricItems.map((fabric) => fabric.category), fabricCategory].filter(Boolean))]
+    .sort((a, b) => a.localeCompare(b));
+
+  function openFactory(factory) {
+    setActiveFactoryId(factory.id);
+    setFabricQuery("");
+    setFabricCategory("");
+    setFabricConstruction("");
+    setSelectedFabric(null);
+    setSelectedGarment("");
+    setView("factory-profile");
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  }
 
   function selectHouse(house) {
     if (isBuyingHouseAccount) return;
@@ -214,27 +242,76 @@ function BuyingHouseExperience({ onExit, apiBase, user }) {
   function addToCart() {
     if (!isBuyingHouseAccount || !selectedFabric || !selectedGarment) return;
     const item = {
-      id: `${activeFactoryId || "network"}-${selectedFabric.name}-${selectedGarment}`,
-      fabric: selectedFabric,
+      id: `${selectedFabric.id}-${selectedGarment}`,
+      fabricId: selectedFabric.id,
+      fabricName: selectedFabric.name,
+      fabricReference: selectedFabric.reference,
+      fabricImage: fabricDetails?.images?.[0] || selectedFabric.images?.[0] || "",
+      factoryId: activeFactory?.id || selectedFabric.factory?.id || "",
+      factorySlug: activeFactory?.slug || selectedFabric.factory?.slug || "",
+      factoryName: activeFactory?.name || selectedFabric.factory?.name || "Published supplier",
       garment: selectedGarment,
-      factoryId: activeFactoryId,
-      factoryName: activeFactory?.name || "Partner factory network",
     };
     setCartItems((items) => items.some((existing) => existing.id === item.id) ? items : [...items, item]);
     setNotice(`${selectedFabric.name} as ${selectedGarment} added to your sourcing cart.`);
-  }
-
-  function reviewCartItem(item) {
-    setSelectedFabric(item.fabric);
-    setSelectedGarment(item.garment);
-    setActiveFactoryId(item.factoryId);
-    openPayment();
   }
 
   function setPage(next) {
     setNotice("");
     setView(next);
     window.scrollTo({ top: 0, behavior: "smooth" });
+  }
+
+  async function loadMoreFactories() {
+    if (factoriesLoadingMore || factories.length >= factoryTotal) return;
+    setFactoriesLoadingMore(true);
+    try {
+      const nextPage = (factoryPage?.page || 1) + 1 + Math.floor(additionalFactories.length / 48);
+      const result = await api(`/api/factories?${new URLSearchParams({ page: nextPage, page_size: 48 })}`, { errors: FACTORY_ERRORS });
+      setAdditionalFactories((items) => [...items, ...(result.items || [])]);
+    } catch {
+      setNotice("More suppliers could not be loaded. Try again.");
+    } finally {
+      setFactoriesLoadingMore(false);
+    }
+  }
+
+  async function loadMoreFabrics() {
+    if (!activeFactory?.slug || fabricsLoadingMore || shownFabrics.length >= fabricTotal) return;
+    setFabricsLoadingMore(true);
+    try {
+      const nextPage = (fabricsResource.data?.page || 1) + 1;
+      const params = new URLSearchParams({ page: nextPage, page_size: 48 });
+      if (fabricQuery.trim()) params.set("q", fabricQuery.trim());
+      if (fabricCategory) params.set("category", fabricCategory);
+      if (fabricConstruction) params.set("construction", fabricConstruction);
+      const result = await api(`/api/factories/${encodeURIComponent(activeFactory.slug)}/fabrics?${params}`, { errors: FACTORY_ERRORS });
+      fabricsResource.setData({ ...fabricsResource.data, ...result, items: [...(fabricsResource.data?.items || []), ...(result.items || [])] });
+    } catch (error) {
+      setNotice(error.message || "More fabrics could not be loaded. Try again.");
+    } finally {
+      setFabricsLoadingMore(false);
+    }
+  }
+
+  function openMarketplace() {
+    setActiveHouseId("");
+    setActiveFactoryId("");
+    setSelectedFabric(null);
+    setSelectedGarment("");
+    setPage("factories");
+  }
+
+  function reviewCartItem(item) {
+    setActiveFactoryId(item.factoryId);
+    // The checkout re-checks the fabric with /api/fabrics/{id}; a 404 means it was unpublished since it was added.
+    setSelectedFabric({
+      id: item.fabricId, name: item.fabricName, reference: item.fabricReference,
+      image: item.fabricImage || FALLBACK_IMAGE, garments: garmentOptions,
+      factory: { id: item.factoryId, name: item.factoryName, slug: item.factorySlug },
+    });
+    setSelectedGarment(item.garment);
+    setPage("checkout");
   }
 
   return (
@@ -244,7 +321,7 @@ function BuyingHouseExperience({ onExit, apiBase, user }) {
           <button type="button" className="bh-brand-button" onClick={() => setPage("directory")} aria-label="TexTech buying house directory"><BrandMark /></button>
           <nav className="bh-nav" aria-label="Buying house demo navigation">
             <button type="button" className={view === "directory" || view === "house" ? "active" : ""} onClick={() => setPage("directory")}>{isBuyingHouseAccount ? "Platform showcase" : "Buying houses"}</button>
-            <button type="button" className={view === "factories" || view === "factory" ? "active" : ""} onClick={() => isBuyingHouseAccount ? startFactoryView(accountHouse) : selectedHouse ? startFactoryView(selectedHouse) : setPage("directory")}>{isBuyingHouseAccount ? "Your factory network" : "Fabric & factories"}</button>
+            <button type="button" className={view === "factories" || view === "factory" ? "active" : ""} onClick={() => isBuyingHouseAccount ? openMarketplace() : selectedHouse ? startFactoryView(selectedHouse) : setPage("directory")}>{isBuyingHouseAccount ? "TexTech marketplace" : "Fabric & factories"}</button>
             {isBuyingHouseAccount && <button type="button" className={view === "cart" ? "active" : ""} onClick={() => setPage("cart")}><ShoppingBag size={14} /> Cart{cartItems.length ? ` (${cartItems.length})` : ""}</button>}
           </nav>
           <div className="bh-topbar-actions">
@@ -262,15 +339,15 @@ function BuyingHouseExperience({ onExit, apiBase, user }) {
               <section className="bh-hero bh-account-hero">
                 <div className="bh-hero-copy">
                   <span className="bh-kicker"><span /> YOUR BUYING HOUSE WORKSPACE</span>
-                  <h1>{user.organization}<br /><em>your network, your next move.</em></h1>
-                  <p>Discover fabrics from your partner factories, build garment directions, and prepare a sourcing brief for your team.</p>
+                  <h1>{user.organization}<br /><em>your sourcing desk, your next move.</em></h1>
+                  <p>Browse published suppliers, preview fabrics, and prepare a local sourcing shortlist for your team.</p>
                   <div className="bh-hero-actions">
-                    <button type="button" className="bh-button bh-button-dark" onClick={() => startFactoryView(accountHouse)}>Open your factory network <ArrowRight size={16} /></button>
-                    <span className="bh-demo-note"><Sparkles size={14} /> {accountHouse?.is_sample_network ? "Demo network until your company profile is linked" : "Your registered partner network"}</span>
+                    <button type="button" className="bh-button bh-button-dark" onClick={openMarketplace}>Browse published suppliers <ArrowRight size={16} /></button>
+                    <span className="bh-demo-note"><Sparkles size={14} /> Buying-house partner links are not available yet</span>
                   </div>
                   <div className="bh-hero-stats">
-                    <div><strong>{accountHouse?.factories?.length || 0}</strong><span>{accountHouse?.is_sample_network ? "Demo factories" : "Partner factories"}</span></div>
-                    <div><strong>Seasonal</strong><span>Fabric discovery</span></div>
+                    <div><strong>{factoryTotal}</strong><span>Published suppliers</span></div>
+                    <div><strong>Published</strong><span>Supplier catalogues</span></div>
                     <div><strong>One workspace</strong><span>From fabric to brief</span></div>
                   </div>
                 </div>
@@ -284,9 +361,9 @@ function BuyingHouseExperience({ onExit, apiBase, user }) {
                       </article>
                     ))}
                   </div>
-                  <div className="bh-gallery-footer"><span>FIBRE / FABRIC / FINISHED GOODS</span><span>YOUR PARTNER FACTORIES <ArrowRight size={13} /></span></div>
+                  <div className="bh-gallery-footer"><span>FIBRE / FABRIC / FINISHED GOODS</span><span>PUBLISHED SUPPLIERS <ArrowRight size={13} /></span></div>
                 </div>
-                <div className="bh-hero-bottomline">A stronger network starts here. <span>Explore your partner factories and material capabilities.</span></div>
+                <div className="bh-hero-bottomline">A stronger marketplace starts here. <span>Explore published suppliers and fabric catalogues.</span></div>
               </section>
             ) : (
             <section className="bh-hero">
@@ -361,7 +438,7 @@ function BuyingHouseExperience({ onExit, apiBase, user }) {
             <button type="button" className="bh-back-button" onClick={() => setPage("directory")}><ArrowLeft size={15} /> All buying houses</button>
             <div className="bh-profile-hero">
               <HouseArtwork house={activeHouse} />
-              <div className="bh-profile-copy"><span className="bh-kicker">BUYING HOUSE · DEMO PORTFOLIO</span><p className="bh-profile-location"><MapPin size={15} /> {activeHouse.location} <span>·</span> Established {activeHouse.established}</p><h1>{activeHouse.name}</h1><p className="bh-profile-tagline">“{activeHouse.tagline}”</p><div className="bh-profile-cta">{!isBuyingHouseAccount ? <><button type="button" className={`bh-button ${activeHouse.id === selectedHouseId ? "bh-button-selected" : "bh-button-dark"}`} onClick={() => selectHouse(activeHouse)}>{activeHouse.id === selectedHouseId ? <><Check size={16} /> Selected for evaluation</> : <>Select this partner <ArrowRight size={16} /></>}</button><button type="button" className="bh-button bh-button-outline" onClick={() => startFactoryView(activeHouse)}>Explore partner factories <ArrowUpRight size={16} /></button></> : isOwnHouseProfile ? <button type="button" className="bh-button bh-button-dark" onClick={() => startFactoryView(accountHouse)}>Open your factory network <ArrowRight size={16} /></button> : <span className="bh-showcase-label">PLATFORM SHOWCASE - READ ONLY</span>}</div><span className="bh-profile-disclaimer">Fictional sample profile for product demonstration</span></div>
+              <div className="bh-profile-copy"><span className="bh-kicker">BUYING HOUSE · DEMO PORTFOLIO</span><p className="bh-profile-location"><MapPin size={15} /> {activeHouse.location} <span>·</span> Established {activeHouse.established}</p><h1>{activeHouse.name}</h1><p className="bh-profile-tagline">“{activeHouse.tagline}”</p><div className="bh-profile-cta">{!isBuyingHouseAccount ? <><button type="button" className={`bh-button ${activeHouse.id === selectedHouseId ? "bh-button-selected" : "bh-button-dark"}`} onClick={() => selectHouse(activeHouse)}>{activeHouse.id === selectedHouseId ? <><Check size={16} /> Selected for evaluation</> : <>Select this partner <ArrowRight size={16} /></>}</button><button type="button" className="bh-button bh-button-outline" onClick={() => startFactoryView(activeHouse)}>Browse published suppliers <ArrowUpRight size={16} /></button></> : isOwnHouseProfile ? <button type="button" className="bh-button bh-button-dark" onClick={openMarketplace}>Browse published suppliers <ArrowRight size={16} /></button> : <span className="bh-showcase-label">PLATFORM SHOWCASE - READ ONLY</span>}</div><span className="bh-profile-disclaimer">Fictional sample profile for product demonstration</span></div>
             </div>
             <div className="bh-profile-score-row"><div><span>COUNTRYWIDE NETWORK</span><strong>{activeHouse.rank}</strong><small>Sample positioning · demo only</small></div><div><span>BUYER TEAMS SERVED</span><strong>{activeHouse.buyers}<i>+</i></strong><small>Good partnerships travel far.</small></div><div><span>ANNUAL SOURCED VALUE</span><strong>{activeHouse.volume}</strong><small>Illustrative sourcing record</small></div><div><span>MERCHANDISING TEAM</span><strong>{activeHouse.people}</strong><small>People behind every milestone</small></div></div>
 
@@ -371,91 +448,102 @@ function BuyingHouseExperience({ onExit, apiBase, user }) {
                 <section className="bh-paper-block bh-team-block"><div className="bh-block-title"><div><span className="bh-kicker">THE PEOPLE</span><h2>Your points of contact.</h2></div><Users size={21} /></div><div className="bh-team-grid"><div><span>COMPANY HEAD</span><strong>{activeHouse.head}</strong><small>Leadership · buyer partnership</small></div><div><span>GENERAL MANAGER</span><strong>{activeHouse.gm}</strong><small>Commercial & operations</small></div><div><span>ASSISTANT GENERAL MANAGER</span><strong>{activeHouse.agm}</strong><small>Merchandising coordination</small></div></div></section>
                 <section className="bh-paper-block"><div className="bh-block-title"><div><span className="bh-kicker">WHERE WE WORK</span><h2>Close to the making.</h2></div><Globe2 size={21} /></div><div className="bh-branch-list">{activeHouse.branches.map((branch, index) => <div key={branch}><span className="bh-branch-pin">0{index + 1}</span><span>{branch}</span><ArrowUpRight size={14} /></div>)}</div></section>
               </div>
-              <aside className="bh-contact-card"><span className="bh-kicker">LET’S GET TO KNOW YOUR BRIEF</span><h3>Start a conversation.</h3><p>Share your product direction and the team will map the next steps with you.</p><div className="bh-contact-line"><span>EMAIL</span><strong>{activeHouse.contact}</strong></div><div className="bh-contact-line"><span>OFFICE</span><strong>{activeHouse.phone}</strong></div><div className="bh-hotline"><span>BUYER HOTLINE</span><strong>{activeHouse.hotline}</strong><small>Weekdays · 9:00–18:00 BST</small></div>{!isBuyingHouseAccount ? <button type="button" className="bh-button bh-button-dark" onClick={() => { selectHouse(activeHouse); startFactoryView(activeHouse); }}>Shortlist & see factories <ArrowRight size={15} /></button> : isOwnHouseProfile ? <button type="button" className="bh-button bh-button-dark" onClick={() => startFactoryView(accountHouse)}>Open your factory network <ArrowRight size={15} /></button> : <div className="bh-showcase-label">THIS PROFILE IS FOR SHOWCASE ONLY</div>}<p className="bh-contact-demo">Demo contacts are fictional and do not send messages.</p></aside>
+              <aside className="bh-contact-card"><span className="bh-kicker">LET’S GET TO KNOW YOUR BRIEF</span><h3>Start a conversation.</h3><p>Share your product direction and the team will map the next steps with you.</p><div className="bh-contact-line"><span>EMAIL</span><strong>{activeHouse.contact}</strong></div><div className="bh-contact-line"><span>OFFICE</span><strong>{activeHouse.phone}</strong></div><div className="bh-hotline"><span>BUYER HOTLINE</span><strong>{activeHouse.hotline}</strong><small>Weekdays · 9:00–18:00 BST</small></div>{!isBuyingHouseAccount ? <button type="button" className="bh-button bh-button-dark" onClick={() => { selectHouse(activeHouse); startFactoryView(activeHouse); }}>Shortlist & browse suppliers <ArrowRight size={15} /></button> : isOwnHouseProfile ? <button type="button" className="bh-button bh-button-dark" onClick={openMarketplace}>Browse published suppliers <ArrowRight size={15} /></button> : <div className="bh-showcase-label">THIS PROFILE IS FOR SHOWCASE ONLY</div>}<p className="bh-contact-demo">Demo contacts are fictional and do not send messages.</p></aside>
             </div>
-            {isBuyingHouseAccount && !isOwnHouseProfile && <section className="bh-house-section bh-showcase-factories"><div className="bh-section-heading"><div><span className="bh-kicker">PARTNER NETWORK ? SHOWCASE</span><h2>Factories in <em>{activeHouse.short}?s network.</em></h2><p>Portfolio profiles are visible to help you explore the TexTech platform. Factory selection and material ordering are available only in your own workspace.</p></div></div><div className="bh-showcase-factory-grid">{factories.filter((factory) => activeHouse.factories.includes(factory.id)).map((factory) => <article className="bh-showcase-factory" key={factory.id}><img src={factory.image} alt={`${factory.name} sample profile`} loading="lazy" onError={applyImageFallback} /><div><span>{factory.city} - {factory.rank}</span><strong>{factory.name}</strong><small>{factory.focus}</small><small>{factory.fabrics.join(" / ")}</small></div></article>)}</div></section>}
+            {isBuyingHouseAccount && !isOwnHouseProfile && <section className="bh-house-section bh-showcase-factories"><div className="bh-section-heading"><div><span className="bh-kicker">TEXTECH MARKETPLACE</span><h2>Published suppliers are browsed <em>separately.</em></h2><p>There is no factory-to-buying-house assignment in the public API yet. Open the marketplace to browse all published suppliers.</p><button type="button" className="bh-button bh-button-dark" onClick={openMarketplace}>Open TexTech marketplace <ArrowRight size={15} /></button></div></div></section>}
             <p className="bh-disclaimer">All business records, company details, and contact information above are fictional demonstration content.</p>
           </section>
         )}
 
-        {view === "factory-profile" && activeHouse && activeFactory && (
+        {view === "factory-profile" && factoryProfileResource.loading && <div className="bh-empty" role="status">Loading supplier profile...</div>}
+        {view === "factory-profile" && factoryProfileResource.error && <div className="bh-empty bh-directory-error" role="alert">{factoryProfileResource.error}</div>}
+
+        {view === "factory-profile" && factoryProfile && (
           <section className="bh-factory-profile-page">
-            <button type="button" className="bh-back-button" onClick={() => setPage("factories")}><ArrowLeft size={15} /> Factory network · {activeHouse.short}</button>
+            <button type="button" className="bh-back-button" onClick={() => setPage("factories")}><ArrowLeft size={15} /> TexTech marketplace</button>
             <div className="bh-factory-profile-hero">
-              <div className="bh-factory-profile-image"><img src={activeFactory.image} alt={`${activeFactory.name} sample factory`} onError={applyImageFallback} /><span>PRODUCTION PARTNER · DEMO PROFILE</span></div>
+              <div className="bh-factory-profile-image"><img src={factoryProfile.images?.[0] || FALLBACK_IMAGE} alt={`${factoryProfile.name} supplier`} onError={applyImageFallback} /><span>PUBLISHED SUPPLIER</span></div>
               <div className="bh-factory-profile-copy">
-                <span className="bh-kicker">{activeFactory.rank.toUpperCase()}</span>
-                <p className="bh-profile-location"><MapPin size={15} /> {activeFactory.city}, Bangladesh <span>·</span> {activeFactory.years} years in operation</p>
-                <h1>{activeFactory.name}</h1>
-                <p className="bh-factory-focus">{activeFactory.focus}</p>
-                <p className="bh-factory-profile-intro">A sample factory portfolio connected to <strong>{activeHouse.name}</strong>. Capability and production details are fictional placeholders.</p>
-                <div className="bh-profile-cta">
-                  <button type="button" className="bh-button bh-button-dark" onClick={() => { setView("factories"); setWeather("All seasons"); setFabricType("All types"); setDiscovery("All fabrics"); window.scrollTo({ top: 0, behavior: "smooth" }); }}>Browse this factory’s fabrics <ArrowRight size={16} /></button>
-                  <button type="button" className="bh-button bh-button-outline" onClick={() => setPage("factories")}>Back to factory list</button>
-                </div>
+                {factoryProfile.short_description && <span className="bh-kicker">{factoryProfile.short_description}</span>}
+                {(factoryProfile.city || factoryProfile.country) && <p className="bh-profile-location"><MapPin size={15} /> {[factoryProfile.city, factoryProfile.country].filter(Boolean).join(", ")}</p>}
+                <h1>{factoryProfile.name}</h1>
+                {factoryProfile.specialties?.length > 0 && <p className="bh-factory-focus">{factoryProfile.specialties.join(" · ")}</p>}
+                {factoryProfile.product_categories?.length > 0 && <p className="bh-factory-focus">Products: {factoryProfile.product_categories.join(" · ")}</p>}
+                {factoryProfile.introduction && <p className="bh-factory-profile-intro">{factoryProfile.introduction}</p>}
+                <div className="bh-profile-cta"><button type="button" className="bh-button bh-button-dark" onClick={() => setPage("factories")}>Browse published fabrics <ArrowRight size={16} /></button></div>
               </div>
             </div>
-            <div className="bh-profile-score-row bh-factory-stats">
-              <div><span>MONTHLY CAPACITY</span><strong>{activeFactory.capacity.split(" /")[0]}</strong><small>Indicative sample capacity</small></div>
-              <div><span>MINIMUM ORDER</span><strong>{activeFactory.moq}</strong><small>Quote dependent · demo data</small></div>
-              <div><span>BUYING HOUSE NETWORK</span><strong>{activeHouse.short}</strong><small>Illustrative partner listing</small></div>
-              <div><span>FABRIC DIRECTIONS</span><strong>{activeFactory.fabrics.length}</strong><small>Available sample categories</small></div>
-            </div>
+            {(factoryProfile.capacity || factoryProfile.fabric_categories?.length > 0) && <div className="bh-profile-score-row bh-factory-stats">
+              {factoryProfile.capacity && <div><span>CAPACITY</span><strong>{factoryProfile.capacity}</strong><small>Supplier-provided</small></div>}
+              {factoryProfile.fabric_categories?.length > 0 && <div><span>FABRIC CATEGORIES</span><strong>{factoryProfile.fabric_categories.length}</strong><small>{factoryProfile.fabric_categories.join(", ")}</small></div>}
+            </div>}
             <div className="bh-factory-profile-layout">
               <div className="bh-profile-main">
-                <section className="bh-paper-block"><span className="bh-kicker">FACILITY & STORY</span><h2>Make the material real.</h2><p>{activeFactory.history}</p><div className="bh-factory-material-tags">{activeFactory.fabrics.map((fabric) => <span key={fabric}>{fabric}</span>)}</div></section>
-                <section className="bh-paper-block"><div className="bh-block-title"><div><span className="bh-kicker">THE PEOPLE ON THE FLOOR</span><h2>Meet your factory contacts.</h2></div><Users size={21} /></div><div className="bh-team-grid"><div><span>COMPANY HEAD</span><strong>{activeFactory.head}</strong><small>Leadership · production partnership</small></div><div><span>GENERAL MANAGER</span><strong>{activeFactory.gm}</strong><small>Production & delivery</small></div><div><span>ASSISTANT GENERAL MANAGER</span><strong>{activeFactory.agm}</strong><small>Merchandising & sample follow-up</small></div></div></section>
-                <section className="bh-paper-block"><div className="bh-block-title"><div><span className="bh-kicker">QUALITY & RESPONSIBLE PRODUCTION</span><h2>Programs in place.</h2></div><ShieldCheck size={21} /></div><div className="bh-story-tags">{activeFactory.certifications.map((item) => <span key={item}>{item}</span>)}</div></section>
-                <section className="bh-paper-block"><div className="bh-block-title"><div><span className="bh-kicker">FACILITY NETWORK</span><h2>Production locations.</h2></div><Globe2 size={21} /></div><div className="bh-branch-list">{activeFactory.branches.map((branch, index) => <div key={branch}><span className="bh-branch-pin">0{index + 1}</span><span>{branch}</span><ArrowUpRight size={14} /></div>)}</div></section>
+                {(factoryProfile.introduction || factoryProfile.short_description) && <section className="bh-paper-block"><span className="bh-kicker">SUPPLIER INTRODUCTION</span><h2>About this supplier.</h2><p>{factoryProfile.introduction || factoryProfile.short_description}</p></section>}
+                {factoryProfile.capabilities && <section className="bh-paper-block"><div className="bh-block-title"><div><span className="bh-kicker">CAPABILITIES</span><h2>Production strengths.</h2></div><ShieldCheck size={21} /></div><p>{factoryProfile.capabilities}</p></section>}
+                {factoryProfile.fabric_categories?.length > 0 && <section className="bh-paper-block"><span className="bh-kicker">FABRIC CATEGORIES</span><h2>Published materials.</h2><div className="bh-factory-material-tags">{factoryProfile.fabric_categories.map((item) => <span key={item}>{item}</span>)}</div></section>}
+                {factoryProfile.certifications?.length > 0 && <section className="bh-paper-block"><div className="bh-block-title"><div><span className="bh-kicker">CERTIFICATIONS</span><h2>Supplier-provided records.</h2></div><ShieldCheck size={21} /></div><div className="bh-story-tags">{factoryProfile.certifications.map((item) => <span key={item}>{item}</span>)}</div></section>}
+                {factoryProfile.address && <section className="bh-paper-block"><div className="bh-block-title"><div><span className="bh-kicker">ADDRESS</span><h2>Supplier location.</h2></div><Globe2 size={21} /></div><p>{factoryProfile.address}</p></section>}
               </div>
-              <aside className="bh-contact-card"><span className="bh-kicker">FACTORY DESK</span><h3>Let’s discuss the make.</h3><p>Build a sample direction with your selected buying house and factory partner.</p><div className="bh-contact-line"><span>EMAIL</span><strong>{activeFactory.contact}</strong></div><div className="bh-contact-line"><span>OFFICE</span><strong>{activeFactory.phone}</strong></div><div className="bh-hotline"><span>FACTORY NETWORK</span><strong>{activeFactory.buyers} demo programs</strong><small>Illustrative annual buyer relationships</small></div><button type="button" className="bh-button bh-button-dark" onClick={() => { setView("factories"); setWeather("All seasons"); setFabricType("All types"); setDiscovery("All fabrics"); }}>Select & view materials <ArrowRight size={15} /></button><p className="bh-contact-demo">Factory contacts and operational records are fictional.</p></aside>
+              <aside className="bh-contact-card"><span className="bh-kicker">SUPPLIER CONTACT</span><h3>Discuss your sourcing brief.</h3><p>Contact details are published by the supplier.</p>{factoryProfile.public_email && <div className="bh-contact-line"><span>EMAIL</span><strong>{factoryProfile.public_email}</strong></div>}{factoryProfile.public_phone && <div className="bh-contact-line"><span>PHONE</span><strong>{factoryProfile.public_phone}</strong></div>}{factoryProfile.contact_preferences && <div className="bh-contact-line"><span>PREFERENCES</span><strong>{factoryProfile.contact_preferences}</strong></div>}{factoryProfile.commercial_terms && <div className="bh-contact-line"><span>COMMERCIAL TERMS</span><strong>{factoryProfile.commercial_terms}</strong></div>}<p className="bh-contact-demo">Supplier details and certifications are supplier-provided.</p></aside>
             </div>
-            <p className="bh-disclaimer">Factory portfolio, people, capacity, locations, and quality programs are fictional samples for interface review.</p>
+            <p className="bh-disclaimer">No buying-house partner assignment is available for published suppliers yet.</p>
           </section>
         )}
 
-        {(view === "factories" || view === "factory") && activeHouse && (
+        {(view === "factories" || view === "factory") && (
           <section className="bh-catalog-page">
-            <button type="button" className="bh-back-button" onClick={() => setPage("house")}><ArrowLeft size={15} /> {activeHouse.name}</button>
-            <div className="bh-catalog-heading"><div><span className="bh-kicker">THE MATERIALS ROOM · FOR {activeHouse.short}</span><h1>From forecast<br /><em>to fabric.</em></h1><p>Explore demo partner factories and narrow materials by season, popularity, or fabric type. Select a fabric to see garment directions.</p></div><div className="bh-catalog-note"><Sparkles size={17} /><span>Every brief starts with a material.<strong>Find the right one for your next collection.</strong></span></div></div>
-            <div className="bh-weather-bar"><div className="bh-weather-label"><span>01</span><strong>What’s the season?</strong></div><div className="bh-weather-options">{weathers.map((item) => <button type="button" key={item} onClick={() => { setWeather(item); setSelectedFabric(null); setSelectedGarment(""); }} className={weather === item ? "active" : ""}>{item === "Winter" ? "❄" : item === "Summer" ? "☼" : item === "Rainy" ? "☂" : "✳"} {item}</button>)}</div><ChevronDown size={17} className="bh-chevron" /></div>
+            <button type="button" className="bh-back-button" onClick={() => activeHouse ? setPage("house") : setPage("directory")}><ArrowLeft size={15} /> {activeHouse?.name || "Buying-house directory"}</button>
+            <div className="bh-catalog-heading"><div><span className="bh-kicker">TEXTECH MARKETPLACE</span><h1>Published suppliers,<br /><em>real materials.</em></h1><p>Browse published factory profiles and their published fabrics. There is no factory-to-buying-house assignment in the public API yet.</p></div><div className="bh-catalog-note"><Sparkles size={17} /><span>Supplier data.<strong>Garment shapes are visual previews.</strong></span></div></div>
 
-            <div className="bh-discovery-row"><div><span className="bh-filter-label">DISCOVER</span>{["All fabrics", "Popular", "Best seller"].map((item) => <button type="button" className={`bh-discovery-chip${discovery === item ? " active" : ""}`} key={item} onClick={() => setDiscovery(item)}>{item === "Best seller" && <Star size={13} />}{item}</button>)}</div><label><span className="bh-filter-label">FABRIC TYPE</span><select value={fabricType} onChange={(event) => { setFabricType(event.target.value); setSelectedFabric(null); setSelectedGarment(""); }}>{fabricTypes.map((type) => <option key={type}>{type}</option>)}</select></label></div>
+            <div className="bh-discovery-row"><label><span className="bh-filter-label">SEARCH PUBLISHED FABRICS</span><input type="search" value={fabricQuery} onChange={(event) => { setFabricQuery(event.target.value); setSelectedFabric(null); setSelectedGarment(""); }} placeholder="Name, reference, or composition" /></label><label><span className="bh-filter-label">CATEGORY</span><select value={fabricCategory} onChange={(event) => { setFabricCategory(event.target.value); setSelectedFabric(null); setSelectedGarment(""); }}><option value="">All categories</option>{fabricCategoryOptions.map((category) => <option key={category} value={category}>{category}</option>)}</select></label><label><span className="bh-filter-label">CONSTRUCTION</span><select value={fabricConstruction} onChange={(event) => { setFabricConstruction(event.target.value); setSelectedFabric(null); setSelectedGarment(""); }}><option value="">All constructions</option>{CONSTRUCTIONS.map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select></label></div>
 
             <div className="bh-catalog-content">
-              <div className="bh-factory-column"><div className="bh-column-heading"><div><span className="bh-kicker">MADE BY OUR PARTNERS</span><h2>Factory network <span>{shownFactories.length.toString().padStart(2, "0")}</span></h2></div><button type="button" className="bh-view-all" onClick={() => setActiveFactoryId("")}>View all</button></div>
-                {shownFactories.map((factory) => <button type="button" className={`bh-factory-row${activeFactoryId === factory.id ? " active" : ""}`} key={factory.id} onClick={() => { setActiveFactoryId(factory.id); setView("factory-profile"); setSelectedFabric(null); setSelectedGarment(""); window.scrollTo({ top: 0, behavior: "smooth" }); }}><img src={factory.image} alt="" loading="lazy" onError={applyImageFallback} /><span className="bh-factory-row-copy"><strong>{factory.name}</strong><small><MapPin size={12} /> {factory.city} · {factory.focus}</small><span className="bh-factory-badges">{factory.badges.slice(0, 2).map((badge) => <i key={badge}>{badge}</i>)}</span></span><ArrowUpRight size={15} /></button>)}
-                <div className="bh-factory-help"><ShieldCheck size={17} /><span>Capability details shown here are sample data.<strong>Factory profiles will connect to the factory backend.</strong></span></div>
+              <div className="bh-factory-column"><div className="bh-column-heading"><div><span className="bh-kicker">PUBLISHED FACTORIES</span><h2>Supplier directory <span>{factoryTotal.toString().padStart(2, "0")}</span></h2></div><span className="bh-weather-summary">{factoryResource.loading ? "Loading" : `${factories.length} of ${factoryTotal}`}</span></div>
+                {notice && <div className="bh-empty" role="status">{notice}</div>}
+                {factoryResource.loading && <div className="bh-empty" role="status">Loading published factories...</div>}
+                {factoryResource.error && <div className="bh-empty bh-directory-error" role="alert">{factoryResource.error}</div>}
+                {!factoryResource.loading && !factoryResource.error && factories.length === 0 && <div className="bh-empty">No published factories yet.</div>}
+                {shownFactories.map((factory) => <button type="button" className={`bh-factory-row${activeFactoryId === factory.id ? " active" : ""}`} key={factory.id} onClick={() => openFactory(factory)}><img src={factory.images?.[0] || FALLBACK_IMAGE} alt="" loading="lazy" onError={applyImageFallback} /><span className="bh-factory-row-copy"><strong>{factory.name}</strong>{(factory.city || factory.country || factory.short_description || factory.specialties?.length > 0) && <small>{(factory.city || factory.country) && <><MapPin size={12} /> {[factory.city, factory.country].filter(Boolean).join(", ")} </>}{factory.short_description ? `· ${factory.short_description}` : (factory.specialties || []).join(", ")}</small>}{factory.fabric_categories?.length > 0 && <span className="bh-factory-badges">{factory.fabric_categories.slice(0, 3).map((item) => <i key={item}>{item}</i>)}</span>}</span><ArrowUpRight size={15} /></button>)}
+                {factories.length < factoryTotal && <button type="button" className="bh-view-all" onClick={loadMoreFactories} disabled={factoriesLoadingMore}>{factoriesLoadingMore ? "Loading suppliers..." : "Load more suppliers"}</button>}
+                <div className="bh-factory-help"><ShieldCheck size={17} /><span>Public supplier profiles.<strong>Factory links to buying houses are not available yet.</strong></span></div>
               </div>
 
-              <div className="bh-materials-column"><div className="bh-column-heading"><div><span className="bh-kicker">{weather === "All seasons" ? "CURATED FOR YOUR BRIEF" : `DIRECTION FOR ${weather.toUpperCase()}`}</span><h2>Fabric edit <span>{shownFabrics.length.toString().padStart(2, "0")}</span></h2></div><span className="bh-weather-summary">{weather}</span></div>
-                {shownFabrics.length ? <div className="bh-fabric-grid">{shownFabrics.map((fabric, index) => <button type="button" className={`bh-fabric-card${selectedFabric?.name === fabric.name ? " active" : ""}`} key={fabric.name} onClick={() => { setSelectedFabric(fabric); setSelectedGarment(""); }}><div className={`bh-fabric-image bh-fabric-tint-${index % 4}`}><img src={fabric.image} alt={`${fabric.name} material`} loading="lazy" onError={applyImageFallback} /><span>{fabric.popularity === "Best seller" ? <><Star size={12} /> BEST SELLER</> : <><Sparkles size={12} /> POPULAR</>}</span></div><div className="bh-fabric-copy"><div><strong>{fabric.name}</strong><small>{fabric.type} · {fabric.seasons.join(" / ")}</small></div><ArrowUpRight size={15} /></div></button>)}</div> : <div className="bh-empty bh-empty-material">No materials match this mix yet. Try “All seasons” or clear a filter.</div>}
+              <div className="bh-materials-column"><div className="bh-column-heading"><div><span className="bh-kicker">{activeFactory ? activeFactory.name.toUpperCase() : "SELECT A PUBLISHED FACTORY"}</span><h2>Published fabrics <span>{shownFabrics.length.toString().padStart(2, "0")}</span></h2></div><span className="bh-weather-summary">{fabricsResource.loading ? "Loading" : `${fabricTotal} published`}</span></div>
+                {!activeFactory && <div className="bh-empty bh-empty-material">Choose a factory to view its published fabrics.</div>}
+                {fabricsResource.error && <div className="bh-empty" role="alert">{fabricsResource.error}</div>}
+                {fabricsResource.loading && <div className="bh-empty" role="status">Loading published fabrics...</div>}
+                {!fabricsResource.loading && !fabricsResource.error && activeFactory && shownFabrics.length === 0 && <div className="bh-empty bh-empty-material">No published fabrics match these filters.</div>}
+                {shownFabrics.length > 0 && <div className="bh-fabric-grid">{shownFabrics.map((fabric, index) => <button type="button" className={`bh-fabric-card${selectedFabric?.id === fabric.id ? " active" : ""}`} key={fabric.id} onClick={() => { setSelectedFabric({ ...fabric, image: fabric.images?.[0] || FALLBACK_IMAGE, garments: garmentOptions }); setSelectedGarment(""); }}><div className={`bh-fabric-image bh-fabric-tint-${index % 4}`}><img src={fabric.image} alt={`${fabric.name} material`} loading="lazy" onError={applyImageFallback} /><span>{fabric.reference || "PUBLISHED FABRIC"}</span></div><div className="bh-fabric-copy"><div><strong>{fabric.name}</strong><small>{[fabric.construction, fabric.category].filter(Boolean).join(" · ")}</small><small>{formatPrice(fabric.commercial?.price) || "Price not provided"}</small></div><ArrowUpRight size={15} /></div></button>)}</div>}
+                {activeFactory && shownFabrics.length < fabricTotal && <button type="button" className="bh-view-all" onClick={loadMoreFabrics} disabled={fabricsLoadingMore}>{fabricsLoadingMore ? "Loading fabrics..." : "Load more fabrics"}</button>}
                 {selectedFabric && <div className="bh-garment-picker">
-                  <div className="bh-garment-title"><div><span className="bh-kicker">NEXT · CHOOSE THE SILHOUETTE</span><h3>{selectedFabric.name}<span> as a…</span></h3></div><button type="button" onClick={() => { setSelectedFabric(null); setSelectedGarment(""); }} aria-label="Close garment selection"><X size={16} /></button></div>
-                  <div className="bh-garment-options">{selectedFabric.garments.map((garment) => <button type="button" key={garment} onClick={() => setSelectedGarment(garment)} className={selectedGarment === garment ? "active" : ""}><span className="bh-garment-thumb"><GarmentCutout garment={garment} fabric={selectedFabric} mini /></span><span>{garment}</span>{selectedGarment === garment && <Check size={13} />}</button>)}</div>
+                  <div className="bh-garment-title"><div><span className="bh-kicker">VISUAL PREVIEW · CHOOSE A GARMENT</span><h3>{fabricDetails?.name || selectedFabric.name}<span> as a...</span></h3></div><button type="button" onClick={() => { setSelectedFabric(null); setSelectedGarment(""); }} aria-label="Close garment selection"><X size={16} /></button></div>
+                  {selectedFabricResource.loading && <small>Loading the latest fabric details...</small>}
+                  {selectedFabricResource.error && <div className="bh-empty" role="alert">{selectedFabricResource.error}</div>}
+                  <div className="bh-garment-options">{garmentOptions.map((garment) => <button type="button" key={garment} onClick={() => setSelectedGarment(garment)} className={selectedGarment === garment ? "active" : ""}><span className="bh-garment-thumb"><GarmentCutout garment={garment} fabric={{ ...selectedFabric, ...fabricDetails, image: fabricDetails?.images?.[0] || selectedFabric.image }} mini /></span><span>{garment}</span>{selectedGarment === garment && <Check size={13} />}</button>)}</div>
                   {selectedGarment && <div className="bh-selected-product">
-                    <div className="bh-cutout-stage"><GarmentCutout garment={selectedGarment} fabric={selectedFabric} /></div>
-                    <div className="bh-selected-product-copy"><span className="bh-cutout-label"><Check size={14} /> FABRIC-ON-GARMENT PREVIEW</span><strong>{selectedFabric.name} <i>as</i> {selectedGarment}</strong><small>A visual cutout to help your buying house understand the material on this shape. Final appearance depends on fabric weight, finish, colour, and sample approval.</small><button type="button" className="bh-payment-link" onClick={openPayment}>View payment route options <ArrowRight size={14} /></button>{isBuyingHouseAccount && <button type="button" className="bh-button bh-button-dark bh-cart-add" onClick={addToCart}><ShoppingBag size={15} /> Add to sourcing cart</button>}</div>
+                    <div className="bh-cutout-stage"><GarmentCutout garment={selectedGarment} fabric={{ ...selectedFabric, ...fabricDetails, image: fabricDetails?.images?.[0] || selectedFabric.image }} /></div>
+                    <div className="bh-selected-product-copy"><span className="bh-cutout-label"><Check size={14} /> FABRIC-ON-GARMENT PREVIEW</span><strong>{fabricDetails?.name || selectedFabric.name} <i>as</i> {selectedGarment}</strong>{fabricDetails?.reference && <small>Reference: {fabricDetails.reference}</small>}{fabricDetails?.short_description && <small>{fabricDetails.short_description}</small>}{fabricDetails?.composition && <small>{fabricDetails.composition}</small>}{formatGsm(fabricDetails?.gsm) && <small>{formatGsm(fabricDetails.gsm)}</small>}{formatWidth(fabricDetails?.width_cm) && <small>{formatWidth(fabricDetails.width_cm)}</small>}{fabricDetails?.finish && <small>Finish: {fabricDetails.finish}</small>}{fabricDetails?.colors?.length > 0 && <small>Colors: {fabricDetails.colors.join(", ")}</small>}{fabricDetails?.specifications?.map((item) => <small key={item.label}>{item.label}: {item.value}</small>)}{formatPrice(fabricDetails?.commercial?.price) && <small>{formatPrice(fabricDetails.commercial.price)}</small>}{formatMinimumOrder(fabricDetails?.commercial?.minimum_order) && <small>Minimum order: {formatMinimumOrder(fabricDetails.commercial.minimum_order)}</small>}{fabricDetails?.commercial?.lead_time_days != null && <small>Lead time: {fabricDetails.commercial.lead_time_days} days</small>}{typeof fabricDetails?.commercial?.samples_available === "boolean" && <small>Samples available: {fabricDetails.commercial.samples_available ? "Yes" : "No"}</small>}<small>Garment choices are preview silhouettes only; they are not supplier specifications.</small><button type="button" className="bh-payment-link" onClick={openPayment}>View payment route options <ArrowRight size={14} /></button>{isBuyingHouseAccount && <button type="button" className="bh-button bh-button-dark bh-cart-add" onClick={addToCart}><ShoppingBag size={15} /> Add to sourcing cart</button>}</div>
                   </div>}
                 </div>}
               </div>
             </div>
-            <div className="bh-payments-strip"><div className="bh-pay-icon"><CircleDollarSign size={21} /></div><div><strong>Clear terms from first sample to factory order.</strong><span>Foreign buyer checkout and buying-house-to-factory settlement will connect through the approved payment provider.</span></div><span className="bh-pay-tags"><i>USD</i><i>EUR</i><i>GBP</i><i>BDT</i></span></div>
-            <p className="bh-disclaimer">This is a prototype catalog. No orders, payments, or factory notifications are sent.</p>
+            <div className="bh-payments-strip"><div className="bh-pay-icon"><CircleDollarSign size={21} /></div><div><strong>Clear terms from first sample to factory order.</strong><span>Payment routes remain a local preview. No quotation, order, or payment is submitted here.</span></div><span className="bh-pay-tags"><i>USD</i><i>EUR</i><i>GBP</i><i>BDT</i></span></div>
+            <p className="bh-disclaimer">No transaction is made or scheduled by this prototype.</p>
           </section>
         )}
 
         {view === "cart" && isBuyingHouseAccount && (
           <section className="bh-checkout-page bh-cart-page">
-            <button type="button" className="bh-back-button" onClick={() => startFactoryView(accountHouse)}><ArrowLeft size={15} /> Your factory network</button>
-            <div className="bh-checkout-heading"><span className="bh-kicker">YOUR SOURCING SHORTLIST</span><h1>Material directions,<br /><em>ready to review.</em></h1><p>Keep the fabric and garment silhouettes you want to discuss with your partner factories.</p></div>
-            {cartItems.length ? <div className="bh-cart-list">{cartItems.map((item) => <article className="bh-cart-item" key={item.id}><div className="bh-cart-cutout"><GarmentCutout garment={item.garment} fabric={item.fabric} mini /></div><div className="bh-cart-item-copy"><span className="bh-kicker">{item.factoryName}</span><h2>{item.fabric.name} as {item.garment}</h2><p>{item.fabric.type} · {item.fabric.seasons.join(" / ")}</p></div><button type="button" className="bh-button bh-button-outline" onClick={() => reviewCartItem(item)}>Review payment route <ArrowRight size={14} /></button><button type="button" className="bh-cart-remove" onClick={() => setCartItems((items) => items.filter((cartItem) => cartItem.id !== item.id))}>Remove</button></article>)}</div> : <div className="bh-empty bh-cart-empty"><ShoppingBag size={22} /><strong>Your sourcing cart is ready.</strong><span>Choose a fabric, select a garment silhouette, then add that direction here.</span><button type="button" className="bh-button bh-button-dark" onClick={() => startFactoryView(accountHouse)}>Browse partner fabrics <ArrowRight size={15} /></button></div>}
+            <button type="button" className="bh-back-button" onClick={openMarketplace}><ArrowLeft size={15} /> TexTech marketplace</button>
+            <div className="bh-checkout-heading"><span className="bh-kicker">YOUR SOURCING SHORTLIST</span><h1>Material directions,<br /><em>ready to review.</em></h1><p>Keep the fabric and garment silhouettes you want to discuss with published suppliers.</p></div>
+            {cartItems.length ? <div className="bh-cart-list">{cartItems.map((item) => <article className="bh-cart-item" key={item.id}><div className="bh-cart-cutout"><GarmentCutout garment={item.garment} fabric={{ name: item.fabricName, image: item.fabricImage || FALLBACK_IMAGE }} mini /></div><div className="bh-cart-item-copy"><span className="bh-kicker">{item.factoryName}</span><h2>{item.fabricName} as {item.garment}</h2><p>{item.fabricReference || item.factorySlug}</p></div><button type="button" className="bh-button bh-button-outline" onClick={() => reviewCartItem(item)}>Review payment route <ArrowRight size={14} /></button><button type="button" className="bh-cart-remove" onClick={() => setCartItems((items) => items.filter((cartItem) => cartItem.id !== item.id))}>Remove</button></article>)}</div> : <div className="bh-empty bh-cart-empty"><ShoppingBag size={22} /><strong>Your sourcing cart is ready.</strong><span>Choose a fabric, select a garment silhouette, then add that direction here.</span><button type="button" className="bh-button bh-button-dark" onClick={openMarketplace}>Browse published fabrics <ArrowRight size={15} /></button></div>}
             <p className="bh-disclaimer">Demo cart only. Payment provider connection is not enabled; no orders or payments are submitted.</p>
           </section>
         )}
 
-        {view === "checkout" && activeHouse && selectedFabric && selectedGarment && (
-          <section className="bh-checkout-page"><button type="button" className="bh-back-button" onClick={() => setPage("factories")}><ArrowLeft size={15} /> Back to materials</button><div className="bh-checkout-heading"><span className="bh-kicker">PAYMENT ROUTE PREVIEW · DEMO ONLY</span><h1>Payment paths,<br /><em>made clear.</em></h1><p>Preview possible foreign-currency card or bank-transfer routes separately from the product silhouette selection. No order is created here.</p></div><div className="bh-checkout-grid"><div className="bh-order-summary"><span className="bh-kicker">SELECTED PRODUCT DIRECTION</span><h2>{selectedGarment}</h2><p>{selectedFabric.name} · {activeFactory?.name || "Partner factory network"}</p><div className="bh-order-sketch"><GarmentCutout garment={selectedGarment} fabric={selectedFabric} /><small>VISUAL PRODUCT DIRECTION</small></div><div className="bh-order-line"><span>Selected buying house</span><strong>{activeHouse.name}</strong></div><div className="bh-order-line"><span>Quote follows</span><strong>Sample & specification review</strong></div><div className="bh-order-line"><span>Payment path</span><strong>Buyer → buying house → factory</strong></div><div className="bh-demo-price"><span>Currency preview</span><strong>{currency} <i>—</i></strong><small>Final pricing is set after a quotation.</small></div></div><div className="bh-payment-panel"><span className="bh-kicker">PREFERRED PAYMENT ROUTE</span><h2>Choose a hand-off.</h2><label className="bh-checkout-select"><span>Display currency</span><select value={currency} onChange={(event) => setCurrency(event.target.value)}>{["USD", "EUR", "GBP", "BDT"].map((item) => <option key={item}>{item}</option>)}</select></label><div className="bh-payment-options"><button type="button" className={paymentMethod === "International card" ? "active" : ""} onClick={() => setPaymentMethod("International card")}><CircleDollarSign size={19} /><span><strong>International card</strong><small>Visa · Mastercard · provider hand-off</small></span>{paymentMethod === "International card" && <Check size={15} />}</button><button type="button" className={paymentMethod === "Bank transfer" ? "active" : ""} onClick={() => setPaymentMethod("Bank transfer")}><Banknote size={19} /><span><strong>Bank transfer</strong><small>Invoice and bank instructions</small></span>{paymentMethod === "Bank transfer" && <Check size={15} />}</button></div><div className="bh-payment-pending"><ShieldCheck size={17} /><span>Payment integration is not connected in this demo. No card or bank details are collected here.</span></div><button type="button" className="bh-button bh-button-dark bh-payment-disabled" disabled>Gateway provider connection pending <ArrowRight size={16} /></button><button type="button" className="bh-button bh-button-outline" onClick={() => setPage("factories")}>Continue browsing</button><p className="bh-demo-disclaimer">Once integrated, the buying house can coordinate factory settlement. Sample route only.</p></div></div><p className="bh-disclaimer">No transaction is made or scheduled by this prototype.</p></section>
+        {view === "checkout" && selectedFabric && selectedGarment && (
+          <section className="bh-checkout-page"><button type="button" className="bh-back-button" onClick={() => openMarketplace()}><ArrowLeft size={15} /> Back to marketplace</button><div className="bh-checkout-heading"><span className="bh-kicker">PAYMENT ROUTE PREVIEW · DEMO ONLY</span><h1>Payment paths,<br /><em>made clear.</em></h1><p>Preview possible payment routes separately from the product silhouette. This page does not create an order or payment.</p></div><div className="bh-checkout-grid"><div className="bh-order-summary"><span className="bh-kicker">SELECTED PRODUCT DIRECTION</span><h2>{selectedGarment}</h2><p>{fabricDetails?.name || selectedFabric.name} · {activeFactory?.name || fabricDetails?.factory?.name || selectedFabric.factory?.name || "Published supplier"}</p>{selectedFabricResource.loading && <small>Checking the latest fabric details...</small>}{selectedFabricResource.error && <div className="bh-empty" role="alert">{selectedFabricResource.error}</div>}<div className="bh-order-sketch"><GarmentCutout garment={selectedGarment} fabric={{ ...selectedFabric, ...fabricDetails, image: fabricDetails?.images?.[0] || selectedFabric.image || FALLBACK_IMAGE }} /><small>VISUAL PRODUCT DIRECTION</small></div><div className="bh-order-line"><span>Selected buying house</span><strong>{activeHouse?.name || "TexTech marketplace"}</strong></div><div className="bh-order-line"><span>Published list price</span><strong>{formatPrice(fabricDetails?.commercial?.price) || "Not provided"}</strong></div><div className="bh-order-line"><span>Minimum order</span><strong>{formatMinimumOrder(fabricDetails?.commercial?.minimum_order) || "Not provided"}</strong></div><div className="bh-demo-price"><span>Payment preview currency</span><strong>{currency} <i>—</i></strong><small>Final pricing and payment terms require supplier quotation.</small></div></div><div className="bh-payment-panel"><span className="bh-kicker">PREFERRED PAYMENT ROUTE</span><h2>Choose a hand-off.</h2><label className="bh-checkout-select"><span>Display currency</span><select value={currency} onChange={(event) => setCurrency(event.target.value)}>{["USD", "EUR", "GBP", "BDT"].map((item) => <option key={item}>{item}</option>)}</select></label><div className="bh-payment-options"><button type="button" className={paymentMethod === "International card" ? "active" : ""} onClick={() => setPaymentMethod("International card")}><CircleDollarSign size={19} /><span><strong>International card</strong><small>Visa · Mastercard · provider hand-off</small></span>{paymentMethod === "International card" && <Check size={15} />}</button><button type="button" className={paymentMethod === "Bank transfer" ? "active" : ""} onClick={() => setPaymentMethod("Bank transfer")}><Banknote size={19} /><span><strong>Bank transfer</strong><small>Invoice and bank instructions</small></span>{paymentMethod === "Bank transfer" && <Check size={15} />}</button></div><div className="bh-payment-pending"><ShieldCheck size={17} /><span>Payment integration is not connected. No card or bank details are collected here.</span></div><button type="button" className="bh-button bh-button-dark bh-payment-disabled" disabled>Gateway provider connection pending <ArrowRight size={16} /></button><button type="button" className="bh-button bh-button-outline" onClick={openMarketplace}>Continue browsing</button><p className="bh-demo-disclaimer">Payment route is a local preview only. No order is created or submitted.</p></div></div><p className="bh-disclaimer">No transaction is made or scheduled by this prototype.</p></section>
         )}
       </main>
 

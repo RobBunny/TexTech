@@ -46,7 +46,7 @@ function BuyingHouse() {
 }
 function Entry() {
   const location = useLocation();
-  return location.hash.startsWith("#verify-email=") || location.hash.startsWith("#reset-password=") ? <App /> : <Navigate to="/factories" replace />;
+  return location.hash.startsWith("#verify-email=") || location.hash.startsWith("#reset-password=") ? <App /> : <Navigate to="/login" replace />;
 }
 export default function Router() {
   return <BrowserRouter><AuthProvider><ScrollToTop /><Routes>
