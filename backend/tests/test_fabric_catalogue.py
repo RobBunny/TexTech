@@ -305,8 +305,10 @@ class FabricCatalogueTests(unittest.IsolatedAsyncioTestCase):
     async def test_indexes_declared(self):
         from fabrics import create_indexes
         await create_indexes(self.fabrics)
-        self.assertIn(([("factory_id", 1), ("reference_key", 1)], {"unique": True, "name": "unique_fabric_reference"}),
-                      self.fabrics.indexes)
+        self.assertIn(([("factory_id", 1), ("reference_key", 1)], {
+            "unique": True, "name": "unique_fabric_reference", "partialFilterExpression": {
+                "owner_id": {"$type": "objectId"}, "factory_id": {"$type": "objectId"},
+                "reference_key": {"$type": "string"}}}), self.fabrics.indexes)
         self.assertEqual({options["name"] for _, options in self.fabrics.indexes},
                          {"unique_fabric_reference", "supplier_fabrics", "public_factory_fabrics"})
 

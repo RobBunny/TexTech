@@ -16,10 +16,12 @@ def load_main():
     database = ModuleType("database")
     database.client = SimpleNamespace(admin=SimpleNamespace(command=AsyncMock()), close=AsyncMock())
     database.users_collection = SimpleNamespace(create_index=AsyncMock(), insert_one=AsyncMock(), find_one=AsyncMock())
+    # Marketplace index setup reads existing indexes first: these stubs have none.
+    no_indexes = lambda: AsyncMock(return_value=SimpleNamespace(to_list=AsyncMock(return_value=[])))
     database.sessions_collection = SimpleNamespace(create_index=AsyncMock(), insert_one=AsyncMock(),
-        find_one=AsyncMock(return_value=None), delete_one=AsyncMock())
-    database.factories_collection = SimpleNamespace(create_index=AsyncMock())
-    database.fabrics_collection = SimpleNamespace(create_index=AsyncMock())
+        find_one=AsyncMock(return_value=None), delete_one=AsyncMock(), list_indexes=no_indexes())
+    database.factories_collection = SimpleNamespace(create_index=AsyncMock(), list_indexes=no_indexes())
+    database.fabrics_collection = SimpleNamespace(create_index=AsyncMock(), list_indexes=no_indexes())
     database.buying_houses_collection = SimpleNamespace(create_index=AsyncMock(), update_one=AsyncMock())
     database.demo_factories_collection = SimpleNamespace(create_index=AsyncMock(), update_one=AsyncMock())
     spec = importlib.util.spec_from_file_location("offline_signup_main", Path(__file__).parents[1] / "main.py")

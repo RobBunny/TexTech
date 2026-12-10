@@ -15,6 +15,7 @@ from database import (client, users_collection, sessions_collection, factories_c
 from sessions import router as session_router, establish, settings
 from factories import router as factory_router, create_indexes
 from fabrics import router as fabric_router, create_indexes as create_fabric_indexes
+from index_safety import IndexInitializationError
 from buying_house_catalog import seed_demo_buying_houses
 from factory_catalog import seed_demo_factories
 from email_delivery import EmailDeliveryError, EmailSubmissionUncertain, SMTPEmailSender, _log_failure
@@ -59,6 +60,9 @@ async def lifespan(app: FastAPI):
         try:
             await create_indexes(sessions_collection, factories_collection)
             await create_fabric_indexes(fabrics_collection)
+        except IndexInitializationError as error:
+            # Names the collection, index and MongoDB error code; never connection details.
+            raise RuntimeError(f"Marketplace index initialization failed: {error}; API startup aborted") from None
         except Exception:
             raise RuntimeError("Marketplace index initialization failed; API startup aborted") from None
         yield

@@ -17,6 +17,7 @@ from pymongo import ReturnDocument
 from pymongo.errors import DuplicateKeyError
 
 from factories import own as own_factory
+from index_safety import ensure_index
 from sessions import supplier
 
 router = APIRouter(prefix="/api", tags=["fabrics"])
@@ -291,7 +292,15 @@ async def public_fabric(fabric_id: str, request: Request):
     return public_view(document, factory)
 
 
+# One reference per factory, enforced only for supplier catalogue fabrics. Another
+# TexTech app stores fabrics in this collection without these fields; a plain unique
+# index would treat all of them as duplicates (missing fields index as null).
+FABRIC_REFERENCE_FILTER = {"owner_id": {"$type": "objectId"}, "factory_id": {"$type": "objectId"},
+                           "reference_key": {"$type": "string"}}
+
+
 async def create_indexes(fabrics):
-    await fabrics.create_index([("factory_id", 1), ("reference_key", 1)], unique=True, name="unique_fabric_reference")
-    await fabrics.create_index([("owner_id", 1), ("updated_at", -1)], name="supplier_fabrics")
-    await fabrics.create_index([("factory_id", 1), ("status", 1), ("name", 1), ("_id", 1)], name="public_factory_fabrics")
+    await ensure_index(fabrics, [("factory_id", 1), ("reference_key", 1)], unique=True,
+                       partialFilterExpression=FABRIC_REFERENCE_FILTER, name="unique_fabric_reference")
+    await ensure_index(fabrics, [("owner_id", 1), ("updated_at", -1)], name="supplier_fabrics")
+    await ensure_index(fabrics, [("factory_id", 1), ("status", 1), ("name", 1), ("_id", 1)], name="public_factory_fabrics")

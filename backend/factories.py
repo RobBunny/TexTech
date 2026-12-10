@@ -9,6 +9,7 @@ from pydantic import BaseModel, ConfigDict, EmailStr, Field, HttpUrl, TypeAdapte
 from pymongo import ReturnDocument
 from pymongo.errors import DuplicateKeyError
 
+from index_safety import ensure_index
 from sessions import supplier
 
 router = APIRouter(prefix="/api", tags=["factories"])
@@ -175,9 +176,9 @@ async def public_factory(identifier: str, request: Request):
 
 
 async def create_indexes(sessions, factories):
-    await sessions.create_index("expires_at", expireAfterSeconds=0, name="session_expiry")
-    await sessions.create_index("user_id", name="session_user")
-    await factories.create_index("owner_id", unique=True, name="one_factory_per_supplier")
-    await factories.create_index("slug", unique=True, name="unique_factory_slug")
+    await ensure_index(sessions, "expires_at", expireAfterSeconds=0, name="session_expiry")
+    await ensure_index(sessions, "user_id", name="session_user")
+    await ensure_index(factories, "owner_id", unique=True, name="one_factory_per_supplier")
+    await ensure_index(factories, "slug", unique=True, name="unique_factory_slug")
     for field in ("name", "country", "city", "specialties", "fabric_categories", "product_categories"):
-        await factories.create_index([("status", 1), (field, 1), ("_id", 1)], name="directory_" + field)
+        await ensure_index(factories, [("status", 1), (field, 1), ("_id", 1)], name="directory_" + field)

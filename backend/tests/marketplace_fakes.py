@@ -57,6 +57,7 @@ class Cursor:
         return self
 
     async def to_list(self, length):
+        length = self.size if length is None else length  # None: every document, as in PyMongo.
         return self.documents[self.offset:self.offset + min(self.size, length)]
 
 
@@ -77,6 +78,15 @@ class Collection:
 
     async def create_index(self, keys, **kwargs):
         self.indexes.append((keys, kwargs))
+
+    async def list_indexes(self):
+        """`self.indexes` in the server's listIndexes shape (default names as MongoDB makes them)."""
+        specs = [{"v": 2, "key": {"_id": 1}, "name": "_id_"}]
+        for keys, options in self.indexes:
+            pairs = [(keys, 1)] if isinstance(keys, str) else list(keys)
+            name = options.get("name") or "_".join(f"{field}_{direction}" for field, direction in pairs)
+            specs.append({"v": 2, "key": dict(pairs), **{k: v for k, v in options.items() if k != "name"}, "name": name})
+        return Cursor(specs)
 
     async def insert_one(self, document):
         document = copy.deepcopy(document)
