@@ -17,7 +17,9 @@ client = AsyncMongoClient(MONGODB_URI)
 db = client[DATABASE_NAME]
 
 users_collection = db["users"]
-sessions_collection = db["sessions"]
+# Marketplace sessions live apart from `sessions`, which another TexTech
+# implementation uses with a different schema and its own indexes.
+sessions_collection = db["marketplace_sessions"]
 factories_collection = db["factories"]
 fabrics_collection = db["fabrics"]
 buying_houses_collection = db["buying_houses"]

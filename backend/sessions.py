@@ -27,8 +27,13 @@ def settings():
     return production, origins
 
 
+# Distinct from the `textech_session` cookie of another TexTech app: browsers share
+# cookies across ports on one host, so a shared name would log users out of each.
+COOKIE_NAME = "textech_marketplace_session"
+
+
 def cookie_name():
-    return "__Host-textech_session" if settings()[0] else "textech_session"
+    return f"__Host-{COOKIE_NAME}" if settings()[0] else COOKIE_NAME
 
 
 def digest(value):

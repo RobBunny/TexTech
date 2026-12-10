@@ -160,14 +160,22 @@ factory slug in a fabric link redirects to the current one.
 
 ## Sessions, permissions and deployment
 
-Sessions use 32 random bytes in an HTTP-only, SameSite=Lax host-only cookie. Only
-the SHA-256 hash is stored as the session document ID. Sessions expire after 24
+Sessions use 32 random bytes in an HTTP-only, SameSite=Lax host-only cookie named
+`textech_marketplace_session` (`__Host-textech_marketplace_session` in production).
+Only the SHA-256 hash is stored as the session document ID, in the
+`marketplace_sessions` collection. Sessions expire after 24
 hours, are rotated on login when an old cookie is present, and are removed on
 logout. Expiry is checked on every request, independently of MongoDB TTL cleanup.
 Each request loads the current user and checks email verification, current role,
 and a password-hash fingerprint. A password reset invalidates previous sessions
 without changing the existing reset-token workflow. Session secrets are never
 returned in JSON or placed in browser storage.
+
+Another TexTech implementation uses a `sessions` collection (different schema, with
+its own `expires_at_1` and unique `token_hash_1` indexes) and a `textech_session`
+cookie. The marketplace never reads, writes or indexes that collection, and its own
+cookie name differs because browsers share cookies across ports on one host. The two
+logins are therefore independent: a token from one app is not accepted by the other.
 
 Supplier operations derive `owner_id` from this authenticated user. They accept no
 owner or factory ID to edit. A unique owner index prevents duplicate creation,
@@ -194,7 +202,7 @@ outside this application. Deploy `main:app`, never the offline test wrapper.
 
 New collections/indexes:
 
-- `sessions`: hashed `_id` (MongoDB built-in unique index), `user_id`,
+- `marketplace_sessions`: hashed `_id` (MongoDB built-in unique index), `user_id`,
   `password_fingerprint`, creation/expiry timestamps. TTL index `session_expiry`
   and lookup index `session_user`.
 - `factories`: ObjectId, unique `owner_id`, unique `slug`, profile fields,
@@ -231,6 +239,7 @@ Created:
 - `backend/factories.py`: profile validation, management/directory routes and indexes.
 - `backend/tests/marketplace_fakes.py`: offline Mongo operation model and HTTP harness.
 - `backend/tests/test_factory_marketplace.py`: factory, ownership, session and security tests.
+- `backend/tests/test_session_separation.py`: marketplace sessions stay apart from the other app's `sessions` and cookie.
 - `backend/tests/offline_preview.py`: opt-in in-memory browser sandbox.
 - `frontend/src/Router.jsx`: application routes and supplier access guard.
 - `frontend/src/api.js`: cookie-aware API client and safe errors.

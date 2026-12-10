@@ -180,7 +180,7 @@ class MarketplaceTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(len(self.sessions.documents), 0)
 
     async def test_expired_forged_and_password_changed_sessions_fail(self):
-        self.assertEqual((await self.call("/api/auth/me", cookie="textech_session=" + "A"*43))[0], 401)
+        self.assertEqual((await self.call("/api/auth/me", cookie="textech_marketplace_session=" + "A"*43))[0], 401)
         self.sessions.documents[0]["expires_at"] = datetime.now(timezone.utc) - timedelta(seconds=1)
         self.assertEqual((await self.call("/api/auth/me"))[0], 401)
         self.cookie = await self.signin(self.supplier)
@@ -209,7 +209,7 @@ class MarketplaceTests(unittest.IsolatedAsyncioTestCase):
             status, _, headers = await self.call("/api/auth/login", "POST", {
                 "work_email": self.supplier["work_email"], "password": "offline-password", "account_type": "textile_supplier"}, origin="https://textech.example")
             self.assertEqual(status, 200)
-            self.assertIn(b"__Host-textech_session", headers[b"set-cookie"])
+            self.assertIn(b"__Host-textech_marketplace_session", headers[b"set-cookie"])
             self.assertIn(b"Secure", headers[b"set-cookie"])
         with patch.dict("os.environ", {"APP_ENV": "production"}):
             with self.assertRaises(RuntimeError): settings()
